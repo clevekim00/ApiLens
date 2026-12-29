@@ -4,11 +4,13 @@
 
 建议先按第 1、2 章发送一个请求，然后在仪表板中找到对应记录。
 
-无声视频使用实际应用界面和演示用响应及历史记录。跟随字幕与指针即可操作。如 GitHub 无法播放，请选择 **Download raw file**，在本地打开 MP4。
+各段演示使用示例数据并自动循环播放。如需暂停或回看某一步，请打开下方的 MP4。
 
 ## 1. 发送 HTTP 请求与管理标签页
 
-[▶ 发送 HTTP 请求与管理标签页 · 0:22 · MP4](videos/requests-zh.mp4)
+![发送 HTTP 请求与管理标签页](previews/requests-zh.webp)
+
+[打开 MP4 · 0:25](videos/requests-zh.mp4)
 
 1. 在**请求 → HTTP** 中选择 GET，输入 `https://jsonplaceholder.typicode.com/todos/1`。无需认证和请求体，点击**发送**。
 2. 查看状态码 `200`、响应耗时和 JSON 中的 `id` 值 `1`。点击**保存**，选择工作组并命名为 `Todo 1`。视频中的 `Session` 是第 3 章的另一组示例。
@@ -21,7 +23,9 @@
 
 ## 2. 在仪表板查看执行历史
 
-[▶ 在仪表板查看执行历史 · 0:23 · MP4](videos/dashboard-zh.mp4)
+![在仪表板查看执行历史](previews/dashboard-zh.webp)
+
+[打开 MP4 · 0:27](videos/dashboard-zh.mp4)
 
 1. 打开**仪表板**。默认显示最近 **24 小时**，每小时一组。**1 小时**按 5 分钟分组，**7 天**按 24 小时分组。所有时间范围都以当前时刻为终点。
 2. 对比图中红色部分和最近记录的状态码。成功率为 2xx 响应占全部记录的比例。4xx、5xx 和未收到 HTTP 响应的请求计为错误。1xx、3xx 仅计入总数。平均耗时和 P95 仅统计收到 HTTP 响应的请求。按耗时升序排列后，取第 `ceil(0.95 × 样本数)` 个值作为 P95。
@@ -31,11 +35,11 @@
 
 **找不到记录时** · 扩大时间范围或刷新。如果没有数据，点击按钮前往请求页发送一次。仪表板打开时会在历史变化时及每分钟刷新。删除历史记录后，对应数据也会从统计中移除。
 
-[![在仪表板查看执行历史](images/dashboard-zh.png)](videos/dashboard-zh.mp4)
-
 ## 3. 提取响应令牌并传给下一个请求
 
-[▶ 提取响应令牌并传给下一个请求 · 0:24 · MP4](videos/workflow-zh.mp4)
+![提取响应令牌并传给下一个请求](previews/workflow-zh.webp)
+
+[打开 MP4 · 0:27](videos/workflow-zh.mp4)
 
 1. 在测试服务器上，将返回 `{"accessToken":"demo"}` 等数据的登录请求保存为 `Session`，将接收令牌的请求保存为 `Orders`。第 1 章的公共 API 不返回令牌。如果只练习提取，可选择 `userId`，不指定下一个请求。
 2. 发送 Session，在响应 JSON 树中点击 `accessToken` 旁的连接图标。将变量命名为 `accessToken`，选择 `Orders` 作为下一个请求并添加到工作流。
@@ -46,7 +50,9 @@
 
 ## 4. 导入 OpenAPI 操作与查看 Load Hub 指标
 
-[▶ 导入 OpenAPI 操作与查看 Load Hub 指标 · 0:19 · MP4](videos/import-zh.mp4)
+![导入 OpenAPI 操作与查看 Load Hub 指标](previews/import-zh.webp)
+
+[打开 MP4 · 0:21](videos/import-zh.mp4)
 
 1. 保存 [example.json](example.json)，在**导入 → Choose Spec File** 中打开。也可以输入规范 URL 或选择自己的 JSON、YAML 文件。
 2. 在 `QA Petstore` 中找到 `Users` 标签，只选择 `GET /users`。**Select visible** 会选中所有可见操作，点击 **Import** 前请核对数量。导入后从资源管理器打开请求，检查 `page` 参数。示例主机仅用于演示，发送前请换成测试服务地址。
@@ -56,7 +62,9 @@
 
 ## 5. 使用 WebSocket、GraphQL 和 HTTP Protobuf
 
-[▶ 使用 WebSocket、GraphQL 和 HTTP Protobuf · 0:32 · MP4](videos/protocols-zh.mp4)
+![使用 WebSocket、GraphQL 和 HTTP Protobuf](previews/protocols-zh.webp)
+
+[打开 MP4 · 0:36](videos/protocols-zh.mp4)
 
 在请求页左上角的 **HTTP** 菜单切换客户端。视频演示各编辑器的位置。实际发送需要支持对应协议的测试服务器。
 

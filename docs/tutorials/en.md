@@ -4,11 +4,13 @@
 
 Start with chapters 1 and 2 to send one request and find the matching entry in Dashboard.
 
-The silent videos show the app with demo responses and history. Follow the captions and pointer. If GitHub cannot play a clip, choose **Download raw file** and open the MP4 locally.
+Each demo loops automatically and uses sample data. Open the MP4 below it to pause or replay a step.
 
 ## 1. Send an HTTP request and manage tabs
 
-[▶ Send an HTTP request and manage tabs · 0:22 · MP4](videos/requests-en.mp4)
+![Send an HTTP request and manage tabs](previews/requests-en.webp)
+
+[Open MP4 · 0:25](videos/requests-en.mp4)
 
 1. In **Requests → HTTP**, choose GET and enter `https://jsonplaceholder.typicode.com/todos/1`. Click **Send** with no authentication or body.
 2. Check for `200`, the duration and `id` equal to `1` in the JSON. Click **Save**, choose a workgroup and name it `Todo 1`. The video uses `Session` from chapter 3 as a separate example.
@@ -21,7 +23,9 @@ The silent videos show the app with demo responses and history. Follow the capti
 
 ## 2. Read your HTTP history in Dashboard
 
-[▶ Read your HTTP history in Dashboard · 0:23 · MP4](videos/dashboard-en.mp4)
+![Read your HTTP history in Dashboard](previews/dashboard-en.webp)
+
+[Open MP4 · 0:27](videos/dashboard-en.mp4)
 
 1. Open **Dashboard**. The default **24h** view shows hourly counts. **1h** uses five-minute intervals and **7d** uses 24-hour intervals. Each window ends at the current time.
 2. Compare the red segments with recent status codes. Success rate is the share of all records with 2xx responses. Errors include 4xx, 5xx and calls without an HTTP response. 1xx and 3xx contribute only to the total count. Average and P95 use calls with HTTP responses. P95 is the duration at rank `ceil(0.95 × count)` in ascending order.
@@ -31,11 +35,11 @@ The silent videos show the app with demo responses and history. Follow the capti
 
 **Missing data** · Expand the period or refresh. If empty, use the button to go to Requests and send a call. The open dashboard updates on history changes and every minute. Deleting history removes those records from the metrics.
 
-[![Read your HTTP history in Dashboard](images/dashboard-en.png)](videos/dashboard-en.mp4)
-
 ## 3. Pass a response token to the next request
 
-[▶ Pass a response token to the next request · 0:24 · MP4](videos/workflow-en.mp4)
+![Pass a response token to the next request](previews/workflow-en.webp)
+
+[Open MP4 · 0:27](videos/workflow-en.mp4)
 
 1. On your test server, save a login request returning a value such as `{"accessToken":"demo"}` as `Session`. Save the target request as `Orders`. The public API in chapter 1 has no token. To practice extraction alone, choose `userId` and leave the next request unset.
 2. Send Session. In the response JSON tree, click the connector beside `accessToken`. Name the variable `accessToken`, choose `Orders` as the next request and add it to the workflow.
@@ -46,7 +50,9 @@ You can also drag a saved request from the explorer to the canvas or use **⋯ �
 
 ## 4. Import OpenAPI operations and explore Load Hub
 
-[▶ Import OpenAPI operations and explore Load Hub · 0:19 · MP4](videos/import-en.mp4)
+![Import OpenAPI operations and explore Load Hub](previews/import-en.webp)
+
+[Open MP4 · 0:21](videos/import-en.mp4)
 
 1. Save [example.json](example.json) and open it with **Import → Choose Spec File**. You can also supply a spec URL or a JSON or YAML file.
 2. In `QA Petstore`, find the `Users` tag and select only `GET /users`. **Select visible** selects every visible operation, so check the count before clicking **Import**. Open the imported request in the explorer and check the `page` parameter. Replace the example host with your test endpoint before sending.
@@ -56,7 +62,9 @@ The video previews operation selection and sample metrics. It does not start a l
 
 ## 5. Use WebSocket, GraphQL and HTTP Protobuf
 
-[▶ Use WebSocket, GraphQL and HTTP Protobuf · 0:32 · MP4](videos/protocols-en.mp4)
+![Use WebSocket, GraphQL and HTTP Protobuf](previews/protocols-en.webp)
+
+[Open MP4 · 0:36](videos/protocols-en.mp4)
 
 Use the **HTTP** menu at the top left of Requests to switch clients. The video locates each editor. To send data you need a compatible test server.
 

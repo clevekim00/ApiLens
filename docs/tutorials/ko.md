@@ -4,11 +4,13 @@
 
 처음이라면 1장과 2장을 차례로 따라 해 보세요. 요청 한 건을 보내고 대시보드에서 같은 기록을 찾을 수 있습니다.
 
-영상은 실제 앱 화면에 실습용 응답과 이력을 넣어 촬영했습니다. 소리 없이 자막과 포인터로 조작 순서를 보여 줍니다. GitHub에서 재생되지 않으면 **Download raw file**로 MP4를 저장해 여세요.
+각 영상은 실습용 데이터로 촬영했으며 자동으로 반복 재생됩니다. 일시 정지하거나 원하는 구간을 다시 보려면 영상 아래의 MP4를 여세요.
 
 ## 1. HTTP 요청 보내기와 탭 관리
 
-[▶ HTTP 요청 보내기와 탭 관리 · 0:22 · MP4](videos/requests-ko.mp4)
+![HTTP 요청 보내기와 탭 관리](previews/requests-ko.webp)
+
+[MP4 열기 · 0:25](videos/requests-ko.mp4)
 
 1. **요청 → HTTP**에서 GET을 선택하고 `https://jsonplaceholder.typicode.com/todos/1`을 입력합니다. 인증이나 본문 없이 **전송**합니다.
 2. 응답에서 `200`, 소요 시간, JSON의 `id` 값 `1`을 확인합니다. **저장**에서 워크그룹을 선택하고 `Todo 1`로 저장합니다. 영상의 `Session`은 3장에서 사용하는 별도 예제입니다.
@@ -21,7 +23,9 @@
 
 ## 2. 대시보드에서 실행 이력 확인하기
 
-[▶ 대시보드에서 실행 이력 확인하기 · 0:23 · MP4](videos/dashboard-ko.mp4)
+![대시보드에서 실행 이력 확인하기](previews/dashboard-ko.webp)
+
+[MP4 열기 · 0:27](videos/dashboard-ko.mp4)
 
 1. **대시보드**에서 **24시간**을 확인합니다. **1시간**은 5분씩, **24시간**은 1시간씩, **7일**은 24시간씩 나눕니다. 모두 현재 시각을 기준으로 계산합니다.
 2. 그래프의 빨간 구간과 최근 실행 목록의 상태 코드를 비교합니다. 성공률은 전체 기록 중 2xx 비율입니다. 4xx·5xx와 응답 없음은 오류입니다. 1xx·3xx는 전체에만 포함됩니다. 평균과 P95는 HTTP 응답을 받은 기록만 사용합니다. P95는 응답 시간을 오름차순으로 정렬했을 때 95% 지점의 값입니다.
@@ -31,11 +35,11 @@
 
 **기록이 안 보일 때** · 기간을 늘리거나 새로고침을 누르세요. 기록이 없으면 **요청 화면으로 이동**에서 먼저 전송합니다. 화면을 열어 두면 이력 변경 시와 매분 갱신됩니다. 삭제한 이력은 집계에서도 빠집니다.
 
-[![대시보드에서 실행 이력 확인하기](images/dashboard-ko.png)](videos/dashboard-ko.mp4)
-
 ## 3. 응답에서 토큰을 꺼내 다음 요청에 연결하기
 
-[▶ 응답에서 토큰을 꺼내 다음 요청에 연결하기 · 0:24 · MP4](videos/workflow-ko.mp4)
+![응답에서 토큰을 꺼내 다음 요청에 연결하기](previews/workflow-ko.webp)
+
+[MP4 열기 · 0:27](videos/workflow-ko.mp4)
 
 1. 테스트 서버에서 `{"accessToken":"demo"}`처럼 응답하는 로그인 요청을 `Session`으로, 토큰을 받을 요청을 `Orders`로 저장합니다. 1장의 공개 API에는 토큰이 없습니다. 필드 추출만 연습하려면 `userId`를 선택하고 다음 요청은 지정하지 마세요.
 2. 로그인 요청을 전송하고 응답 JSON 트리의 `accessToken` 옆 연결 아이콘을 누릅니다. 변수 이름으로 `accessToken`을 입력하고 다음 요청으로 `Orders`를 선택해 추가합니다.
@@ -46,7 +50,9 @@
 
 ## 4. OpenAPI 가져오기와 Load Hub 지표 보기
 
-[▶ OpenAPI 가져오기와 Load Hub 지표 보기 · 0:19 · MP4](videos/import-ko.mp4)
+![OpenAPI 가져오기와 Load Hub 지표 보기](previews/import-ko.webp)
+
+[MP4 열기 · 0:21](videos/import-ko.mp4)
 
 1. [example.json](example.json)을 저장한 뒤 **가져오기 → Choose Spec File**에서 엽니다. 자신의 명세 URL이나 JSON·YAML 파일도 사용할 수 있습니다.
 2. `QA Petstore`에서 `Users` 태그를 찾고 `GET /users`만 선택합니다. **Select visible**을 쓰면 보이는 작업 전체가 선택되므로 저장 전 개수를 확인하세요. **Import**를 누르고 탐색기에서 가져온 요청의 `page` 파라미터를 확인합니다. 예제 서버 주소는 실습용이므로 실제 전송 전에 테스트 주소로 변경하세요.
@@ -56,7 +62,9 @@
 
 ## 5. WebSocket · GraphQL · HTTP Protobuf 사용하기
 
-[▶ WebSocket · GraphQL · HTTP Protobuf 사용하기 · 0:32 · MP4](videos/protocols-ko.mp4)
+![WebSocket · GraphQL · HTTP Protobuf 사용하기](previews/protocols-ko.webp)
+
+[MP4 열기 · 0:36](videos/protocols-ko.mp4)
 
 요청 화면 왼쪽 위의 **HTTP** 메뉴에서 클라이언트를 바꿉니다. 영상은 각 편집기의 위치를 보여 줍니다. 전송 실습에는 해당 프로토콜을 지원하는 테스트 서버가 필요합니다.
 
