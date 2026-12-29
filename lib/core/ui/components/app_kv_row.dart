@@ -4,6 +4,7 @@ import 'app_input.dart';
 import 'app_button.dart';
 
 class AppKVRow extends StatefulWidget {
+  final bool compact;
   final String keyText;
   final String valueText;
   final bool isEnabled;
@@ -19,6 +20,7 @@ class AppKVRow extends StatefulWidget {
 
   const AppKVRow({
     super.key,
+    this.compact = false,
     required this.keyText,
     required this.valueText,
     required this.isEnabled,
@@ -108,7 +110,7 @@ class _AppKVRowState extends State<AppKVRow> {
             ),
             VerticalDivider(width: 1, color: theme.dividerColor),
             Expanded(
-              flex: 1,
+              flex: widget.compact ? 2 : 1,
               child: AppInput(
                 controller: _keyController,
                 onChanged: widget.onKeyChanged,
@@ -128,17 +130,19 @@ class _AppKVRowState extends State<AppKVRow> {
                 borderless: true,
               ),
             ),
-            VerticalDivider(width: 1, color: theme.dividerColor),
-            Expanded(
-              flex: 2,
-              child: AppInput(
-                controller: _descriptionController,
-                onChanged: widget.onDescriptionChanged ?? (_) {},
-                hintText: widget.descriptionHint,
-                mono: true,
-                borderless: true,
-              ),
-            ),
+            if (!widget.compact) ...[
+              VerticalDivider(width: 1, color: theme.dividerColor),
+              Expanded(
+                flex: 2,
+                child: AppInput(
+                  controller: _descriptionController,
+                  onChanged: widget.onDescriptionChanged ?? (_) {},
+                  hintText: widget.descriptionHint,
+                  mono: true,
+                  borderless: true,
+                ),
+              )
+            ],
             if (_isHovering ||
                 _keyController.text.isNotEmpty ||
                 _valueController.text.isNotEmpty ||

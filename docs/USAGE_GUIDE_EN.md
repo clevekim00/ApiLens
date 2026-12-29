@@ -2,15 +2,38 @@
 
 This guide explains the interface and how to build, configure, and execute automated workflows in **ApiLens**.
 
+## From a request to a workflow
+
+ApiLens opens in **Requests**. **Dashboard** shows local HTTP history across workgroups for the last 24 hours by default. Switch to 1 hour or 7 days to compare. Load Hub opens with sample data.
+
+**[Feature guide and five captioned videos](tutorials/en.md)** · [Watch the dashboard walkthrough](tutorials/videos/dashboard-en.mp4)
+
+1. Enter a URL and send. Each HTTP tab keeps its own draft and response. Editing a sent request or switching environments marks the previous result as stale.
+2. Save with a name and workgroup. **Save As** creates a separate request. A dot marks unsaved changes. Closing a modified tab asks for confirmation. Save before quitting.
+3. Drag a saved request to the workflow canvas or choose **⋯ → Add to workflow**. Nodes are independent copies. Basic auth and Protobuf conversion are excluded.
+4. Use the connector beside a scalar JSON field such as `accessToken`. Name the variable and choose a saved target to set `Authorization: Bearer {{vars.accessToken}}`. Each run reads a fresh value from the successful response. Missing fields, objects and arrays fail extraction.
+
+Hold **⌘** on macOS or **Ctrl** on Windows and Linux.
+
+| Key | Action |
+| --- | --- |
+| N / W | New HTTP tab / close tab |
+| L / Enter | Focus URL / send |
+| S / Shift+S | Save / save as |
+| K / F | Find requests, workflows and commands / search the response body |
+
+Drag the explorer and response dividers to resize. History opens a copy in a new tab. Opening Protobuf leaves decoding unchanged. Use `{{env.api}}` for the active environment and `{{node.<id>.response.body.users[0].id}}` for earlier output. Check copied headers and bodies for credentials before sharing.
+
 ## Quick Tour
 
-The primary interface consists of five main areas:
+The primary interface consists of six main areas:
 
-1.  **Dashboard (Home)**: The central command center showing real-time API health, performance metrics, and traffic trends.
-2.  **Navigation (Top Bar)**: Quick switching between Dashboard, Requests, Workflows, and Import.
+1. **Dashboard** shows HTTP counts, success rate, average and P95 latency, errors and the last ten calls.
+2.  **Navigation (Top Bar)**: Quick switching between Dashboard, Requests, Workflows, Import, and Load Hub.
 3.  **Explorer (Left Sidebar)**: Organize and manage your requests by workgroups and folders.
 4.  **Canvas (Center)**: The infinite workspace where you design your flow.
-5.  **Command Palette (Cmd + K)**: A global search and action bar to navigate and execute commands instantly.
+5.  **Load Hub**: The distributed performance testing console for remote machines and agents.
+6.  **Command Palette (Cmd + K)**: A global search and action bar to navigate and execute commands instantly.
 
 ## Create Your First Workflow
 
@@ -44,7 +67,7 @@ You can pass data between nodes dynamically using the `{{ }}` syntax.
 *   **Node Responses**: Access data from a previous node.
     *   Syntax: `{{node.<node_id>.response.body.<field>}}`
     *   Example: `{{node.http_1.response.body.title}}`
-*   **Environment Variables** (Future Feature):
+*   **Environment Variables**:
     *   Syntax: `{{env.API_KEY}}`
 
 ## Running Workflows
@@ -71,6 +94,19 @@ Executable nodes (HTTP, GraphQL, WebSocket Connect/Send/Wait) can include a shar
 
 See [Workflow Timeout/Retry Policy](WORKFLOW_TIMEOUT_RETRY_POLICY.en.md) for the current JSON shape and implementation notes.
 
+## Distributed Performance Tests with Load Hub
+
+Load Hub runs a Workflow across multiple remote agents as shards, then aggregates live metrics into one operational view.
+
+*   **Open Load Hub**: Use the main `Load Hub` tab, the hub icon, or the `Open Load Hub` command.
+*   **Machines**: Inspect machine admin state, agent heartbeat, version, capacity, and scheduling eligibility.
+*   **Machine Health**: Monitor CPU, memory, disk I/O, network throughput, and pressure state from agent heartbeats.
+*   **Runs and Metrics**: Monitor shard lifecycle, RPS, error rate, p50/p90/p95/p99 latency, and agent utilization.
+*   **Agent Updates**: Track drain, install, restart, health check, and rollback progress.
+*   **Reports**: Export completed run results as JSON, CSV, or Markdown.
+
+See [Load Hub Operations](LOAD_HUB_OPERATIONS.ko.md) and [Remote Agent Setup](REMOTE_AGENT_SETUP.ko.md) for implementation and operations details.
+
 ## Saving & Loading
 
 *   **Save**: `Menu -> Save` (`Cmd/Ctrl + S`) saves changes locally locally.
@@ -84,7 +120,7 @@ Use the **Condition** node to branch logic (True/False):
 
 1.  Add a Condition node.
 2.  Set the **Expression** in the Inspector.
-    *   Example: `{{node.http_1.response.status}} == 200`
+    *   Example: `{{node.http_1.response.statusCode}} == 200`
 3.  Connect the **True** port to the success path.
 4.  Connect the **False** port to the error handling path.
 

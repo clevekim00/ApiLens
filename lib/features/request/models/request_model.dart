@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'key_value_item.dart';
+import '../../protobuf/domain/protobuf_config.dart';
 
-enum RequestBodyType { json, text, form, none }
+enum RequestBodyType { json, text, form, none, protobuf }
 
 enum AuthType { none, bearer, basic, apiKey }
 
@@ -17,6 +18,7 @@ class RequestModel {
   final List<KeyValueItem> pathParams;
   final String? body;
   final RequestBodyType bodyType;
+  final ProtobufConfig? protobuf;
   final AuthType authType;
   final Map<String, String>? authData;
   final String? groupId;
@@ -32,6 +34,7 @@ class RequestModel {
     this.pathParams = const [],
     this.body,
     this.bodyType = RequestBodyType.json,
+    this.protobuf,
     this.authType = AuthType.none,
     this.authData,
     this.groupId,
@@ -58,6 +61,8 @@ class RequestModel {
     List<KeyValueItem>? pathParams,
     String? body,
     RequestBodyType? bodyType,
+    ProtobufConfig? protobuf,
+    bool clearProtobuf = false,
     AuthType? authType,
     Map<String, String>? authData,
     String? groupId,
@@ -73,6 +78,7 @@ class RequestModel {
       pathParams: pathParams ?? this.pathParams,
       body: body ?? this.body,
       bodyType: bodyType ?? this.bodyType,
+      protobuf: clearProtobuf ? null : protobuf ?? this.protobuf,
       authType: authType ?? this.authType,
       authData: authData ?? this.authData,
       groupId: groupId ?? this.groupId,
@@ -99,6 +105,9 @@ class RequestModel {
               .toList() ??
           [],
       body: json['body'] as String?,
+      protobuf: json['protobuf'] is Map
+          ? ProtobufConfig.fromJson(Map<String, dynamic>.from(json['protobuf']))
+          : null,
       bodyType: RequestBodyType.values.firstWhere(
           (e) => e.toString() == 'RequestBodyType.${json['bodyType']}',
           orElse: () => RequestBodyType.json),
@@ -124,6 +133,7 @@ class RequestModel {
       'pathParams': pathParams.map((e) => e.toJson()).toList(),
       'body': body,
       'bodyType': bodyType.name,
+      'protobuf': protobuf?.toJson(),
       'authType': authType.name,
       'authData': authData,
       'groupId': groupId,

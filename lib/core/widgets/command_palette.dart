@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ui/tokens/app_tokens.dart';
 import '../services/command_service.dart';
-import '../../features/workflow_editor/data/workflow_repository.dart';
+import '../../features/workflow_editor/application/saved_workflow_controller.dart';
+import '../../features/request/providers/request_provider.dart';
+import '../../features/request/application/saved_request_controller.dart';
 import '../../features/workflow_editor/domain/models/workflow.dart';
-import '../../features/workflow_editor/application/workflow_editor_controller.dart';
+import '../../features/workflow_editor/presentation/widgets/workflow_actions.dart';
 import '../services/navigation_provider.dart';
 
 class CommandPalette extends ConsumerStatefulWidget {
@@ -18,7 +20,8 @@ class CommandPalette extends ConsumerStatefulWidget {
       barrierDismissible: true,
       barrierLabel: 'Command Palette',
       barrierColor: Colors.black.withValues(alpha: 0.5),
-      pageBuilder: (context, anim1, anim2) => const CommandPalette(),
+      pageBuilder: (context, anim1, anim2) => const Material(
+          type: MaterialType.transparency, child: CommandPalette()),
       transitionDuration: const Duration(milliseconds: 200),
       transitionBuilder: (context, anim1, anim2, child) {
         return FadeTransition(
@@ -46,7 +49,8 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
   @override
   void initState() {
     super.initState();
-    _results = ref.read(commandServiceProvider);
+    _allWorkflows = ref.read(savedWorkflowControllerProvider);
+    _onQueryChanged('');
   }
 
   @override
@@ -68,20 +72,36 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
               title: 'Open Workflow: ${w.name}',
               description: 'Switch to the visual editor for this workflow',
               icon: Icons.account_tree_outlined,
-              action: () {
-                ref.read(workflowEditorProvider.notifier).loadWorkflow(
-                    w.id, w.name, w.nodes, w.edges,
-                    groupId: w.groupId);
-                ref
-                    .read(navigationProvider.notifier)
-                    .setIndex(1); // Switch to Workflow Tab
+              action: () async {
+                await WorkflowActions.openSaved(context, ref, w);
+                if (mounted && ref.read(navigationProvider) == 2) {
+                  Navigator.of(context).pop();
+                }
               },
               tags: ['workflow', 'flow', w.name],
             ))
         .toList();
 
     setState(() {
-      _results = [...staticCommands, ...workflowCommands];
+      _results = [
+        ...staticCommands,
+        for (final request in ref.read(savedRequestControllerProvider))
+          if ('${request.name} ${request.method} ${request.url}'
+              .toLowerCase()
+              .contains(query.toLowerCase()))
+            AppCommand(
+                id: 'request_${request.id}',
+                title: request.name,
+                description: '${request.method} ${request.url}',
+                icon: Icons.http,
+                action: () {
+                  ref.read(requestNotifierProvider.notifier).open(request);
+                  ref.read(clientProtocolProvider.notifier).state =
+                      ClientProtocol.http;
+                  ref.read(navigationProvider.notifier).setIndex(1);
+                }),
+        ...workflowCommands
+      ];
       _selectedIndex = 0;
     });
   }
@@ -118,7 +138,12 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
   }
 
   void _executeCommand(AppCommand command) {
-    Navigator.pop(context);
+    if (command.id.startsWith("workflow_")) {
+      command.action();
+      return;
+    }
+    final nav = Navigator.of(context);
+    nav.pop();
     command.action();
   }
 
@@ -126,27 +151,13 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Watch all workflows and update local list for search
-    ref.listen(allWorkflowsProvider, (prev, next) {
-      next.whenData((workflows) {
-        if (mounted) {
-          setState(() => _allWorkflows = workflows);
-        }
-      });
+    ref.listen(savedWorkflowControllerProvider, (_, next) {
+      _allWorkflows = next;
+      _onQueryChanged(_searchController.text);
     });
-
-    // Also pre-fetch initially if already loaded
-    final workflowsAsync = ref.watch(allWorkflowsProvider);
-    workflowsAsync.whenData((workflows) {
-      if (_allWorkflows.isEmpty && workflows.isNotEmpty) {
-        _allWorkflows = workflows;
-      }
-    });
-
-    return KeyboardListener(
+    return Focus(
       focusNode: _focusNode,
-      autofocus: true,
-      onKeyEvent: _handleKeyEvent,
+      onKeyEvent: (_, event) => _handleKeyEvent(event),
       child: Center(
         child: Container(
           width: 600,
@@ -207,7 +218,7 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
                         ),
                 ),
                 // Footer
-                _buildFooter(theme),
+                if (MediaQuery.sizeOf(context).width > 520) _buildFooter(theme),
               ],
             ),
           ),

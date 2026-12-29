@@ -27,56 +27,61 @@ class KeyValueEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.inputDecorationTheme.fillColor,
-          border: Border.all(color: theme.dividerColor),
-          borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _TableHeader(keyLabel: keyLabel, valueLabel: valueLabel),
-            if (items.isEmpty)
-              _EmptyRows(keyLabel: keyLabel)
-            else
-              for (int i = 0; i < items.length; i++)
-                AppKVRow(
-                  key: ValueKey(items[i].id),
-                  keyText: items[i].key,
-                  valueText: items[i].value,
-                  isEnabled: items[i].isEnabled,
-                  descriptionText: items[i].description ?? '',
-                  onKeyChanged: (val) =>
-                      onUpdate(i, items[i].copyWith(key: val)),
-                  onValueChanged: (val) =>
-                      onUpdate(i, items[i].copyWith(value: val)),
-                  onEnabledChanged: (val) =>
-                      onUpdate(i, items[i].copyWith(isEnabled: val)),
-                  onDescriptionChanged: (val) =>
-                      onUpdate(i, items[i].copyWith(description: val)),
-                  onDelete: () => onRemove(i),
-                  keyHint: keyLabel,
-                  valueHint: valueLabel,
-                  descriptionHint: 'Description',
-                ),
-            SizedBox(
-              width: double.infinity,
-              height: 38,
-              child: AppButton(
-                label: 'Add ${keyLabel == 'Key' ? 'Item' : keyLabel}',
-                icon: const Icon(Icons.add, size: 14),
-                variant: AppButtonVariant.ghost,
-                onPressed: onAdd,
+    return LayoutBuilder(builder: (context, c) {
+      final compact = c.maxWidth < 530;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.inputDecorationTheme.fillColor,
+            border: Border.all(color: theme.dividerColor),
+            borderRadius: BorderRadius.circular(AppTokens.radiusLg),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _TableHeader(
+                  compact: compact, keyLabel: keyLabel, valueLabel: valueLabel),
+              if (items.isEmpty)
+                _EmptyRows(keyLabel: keyLabel)
+              else
+                for (int i = 0; i < items.length; i++)
+                  AppKVRow(
+                    compact: compact,
+                    key: ValueKey(items[i].id),
+                    keyText: items[i].key,
+                    valueText: items[i].value,
+                    isEnabled: items[i].isEnabled,
+                    descriptionText: items[i].description ?? '',
+                    onKeyChanged: (val) =>
+                        onUpdate(i, items[i].copyWith(key: val)),
+                    onValueChanged: (val) =>
+                        onUpdate(i, items[i].copyWith(value: val)),
+                    onEnabledChanged: (val) =>
+                        onUpdate(i, items[i].copyWith(isEnabled: val)),
+                    onDescriptionChanged: (val) =>
+                        onUpdate(i, items[i].copyWith(description: val)),
+                    onDelete: () => onRemove(i),
+                    keyHint: keyLabel,
+                    valueHint: valueLabel,
+                    descriptionHint: 'Description',
+                  ),
+              SizedBox(
                 width: double.infinity,
+                height: 38,
+                child: AppButton(
+                  label: 'Add ${keyLabel == 'Key' ? 'Item' : keyLabel}',
+                  icon: const Icon(Icons.add, size: 14),
+                  variant: AppButtonVariant.ghost,
+                  onPressed: onAdd,
+                  width: double.infinity,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
@@ -84,7 +89,9 @@ class _TableHeader extends StatelessWidget {
   final String keyLabel;
   final String valueLabel;
 
+  final bool compact;
   const _TableHeader({
+    required this.compact,
     required this.keyLabel,
     required this.valueLabel,
   });
@@ -112,10 +119,13 @@ class _TableHeader extends StatelessWidget {
           const SizedBox(width: 32),
           VerticalDivider(width: 1, color: theme.dividerColor),
           Expanded(
-            flex: 1,
+            flex: compact ? 2 : 1,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
-              child: Text(keyLabel.toUpperCase(), style: labelStyle),
+              child: Text(keyLabel.toUpperCase(),
+                  style: labelStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
             ),
           ),
           VerticalDivider(width: 1, color: theme.dividerColor),
@@ -123,17 +133,25 @@ class _TableHeader extends StatelessWidget {
             flex: 2,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
-              child: Text(valueLabel.toUpperCase(), style: labelStyle),
+              child: Text(valueLabel.toUpperCase(),
+                  style: labelStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
             ),
           ),
-          VerticalDivider(width: 1, color: theme.dividerColor),
-          Expanded(
-            flex: 2,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
-              child: Text('DESCRIPTION', style: labelStyle),
-            ),
-          ),
+          if (!compact) ...[
+            VerticalDivider(width: 1, color: theme.dividerColor),
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
+                child: Text('DESCRIPTION',
+                    style: labelStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ),
+            )
+          ],
           const SizedBox(width: 36),
         ],
       ),

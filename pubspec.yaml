@@ -27,6 +27,7 @@ dependencies:
   
   # UI/Utils
   google_fonts: ^6.1.0
+  crypto: ^3.0.3
   uuid: ^4.3.3
   flutter_json_view: # For optimized JSON viewing
   intl: ^0.20.2
@@ -50,6 +51,7 @@ dev_dependencies:
   hive_generator: ^2.0.1
   path_provider_platform_interface: ^2.1.2
   plugin_platform_interface: ^2.1.8
+  testainers: ^0.3.0
   # custom_lint: ^0.6.2
   # riverpod_lint: ^2.3.9
 

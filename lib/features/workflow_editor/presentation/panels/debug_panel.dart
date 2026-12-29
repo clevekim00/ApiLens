@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../application/workflow_editor_controller.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,13 +28,33 @@ class DebugPanel extends ConsumerWidget {
               children: [
                 _LogView(),
                 _ContextView(),
-                Center(child: Text('Variables not supported yet')),
+                _VariableView(),
               ],
             ),
           ),
         ],
       ),
     );
+  }
+}
+
+class _VariableView extends ConsumerWidget {
+  const _VariableView();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nodes = ref.watch(workflowEditorProvider).nodes;
+    final rows = [
+      for (final node in nodes)
+        for (final e in (node.data['extracts'] as Map? ?? const {}).entries)
+          ListTile(
+              dense: true,
+              title: SelectableText('{{vars.${e.key}}}'),
+              subtitle: Text("${node.data['name'] ?? node.id} · ${e.value}"))
+    ];
+    if (rows.isEmpty) {
+      return const Center(child: Text('No extracted variables'));
+    }
+    return ListView(children: rows);
   }
 }
 

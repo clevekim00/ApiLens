@@ -66,6 +66,7 @@ class WorkflowEditorState {
 }
 
 class WorkflowEditorController extends StateNotifier<WorkflowEditorState> {
+  WorkflowEditorState get snapshot => state;
   WorkflowEditorController()
       : super(WorkflowEditorState(
           id: const Uuid().v4(),

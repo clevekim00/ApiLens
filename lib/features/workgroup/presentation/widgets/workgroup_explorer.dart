@@ -1,3 +1,9 @@
+import '../../../workflow_editor/application/workflow_editor_controller.dart';
+import '../../../workflow_editor/application/request_bridge.dart';
+import '../../../../core/services/navigation_provider.dart';
+import '../../../../core/l10n/app_localizations.dart';
+import '../../../protobuf/presentation/proto_schema_manager.dart';
+import '../../../protobuf/application/proto_runtime.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
@@ -14,7 +20,7 @@ import 'package:apilens/features/request/models/request_model.dart';
 import 'package:apilens/features/request/providers/request_provider.dart';
 import 'package:apilens/features/workflow_editor/application/saved_workflow_controller.dart';
 import 'package:apilens/features/workflow_editor/domain/models/workflow.dart';
-import 'package:apilens/features/workflow_editor/presentation/workflow_editor_screen.dart';
+import 'package:apilens/features/workflow_editor/presentation/widgets/workflow_actions.dart';
 import 'package:apilens/features/workflow_editor/presentation/widgets/workflow_template_selector.dart';
 import 'package:apilens/features/import/presentation/screens/openapi_import_screen.dart';
 import 'package:apilens/core/widgets/empty_state_widget.dart';
@@ -81,6 +87,15 @@ class _WorkgroupExplorerState extends ConsumerState<WorkgroupExplorer> {
     // - Usually "My Collections" are peers of "No Workgroup" (System).
     // - So we list ALL groups with parentId == null.
 
+    final filter = ref.watch(explorerFilterProvider).trim().toLowerCase();
+    if (filter.isNotEmpty) {
+      final matches = ref.watch(savedRequestControllerProvider).where((r) =>
+          '${r.name} ${r.method} ${r.url}'.toLowerCase().contains(filter));
+      return matches.isEmpty
+          ? Center(
+              child: Text(AppLocalizations.of(context).translate('no_results')))
+          : ListView(children: [for (final r in matches) _RequestTile(req: r)]);
+    }
     final allGroups = ref.watch(workgroupControllerProvider);
     final topLevelGroups = allGroups.where((g) => g.parentId == null).toList();
 
@@ -112,7 +127,7 @@ class _WorkgroupExplorerState extends ConsumerState<WorkgroupExplorer> {
               const SizedBox(width: AppTokens.s2),
               Expanded(
                 child: Text(
-                  'Workgroup Explorer',
+                  'Workgroups',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -347,6 +362,8 @@ class _FolderTile extends ConsumerWidget {
                     value: 'import_swagger',
                     child: Text('New Workflow from Swagger')),
                 const PopupMenuItem<String>(
+                    value: 'proto_schemas', child: Text('Schemas')),
+                const PopupMenuItem<String>(
                     value: 'export_json', child: Text('Export JSON')),
                 if (!folder.isSystem) ...[
                   const PopupMenuItem<String>(
@@ -359,15 +376,36 @@ class _FolderTile extends ConsumerWidget {
                 ]
               ],
               onSelected: (value) async {
-                if (value == 'delete') {
+                if (value == 'proto_schemas') {
+                  await ref.read(protoRuntimeProvider).initialize();
+                  if (context.mounted) {
+                    await showProtoSchemas(context, folder.id);
+                  }
+                } else if (value == 'delete') {
                   _showDeleteDialog(context, ref);
                 } else if (value == 'rename') {
                   _showRenameDialog(context, ref);
                 } else if (value == 'export_json') {
                   try {
+                    final include = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => SimpleDialog(
+                                title: const Text('Workgroup 내보내기'),
+                                children: [
+                                  SimpleDialogOption(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('스키마 참조만 포함 (기본)')),
+                                  SimpleDialogOption(
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      child: const Text('descriptor 원본도 포함')),
+                                ]));
+                    if (include == null) return;
                     final jsonString = await ref
                         .read(workgroupExportServiceProvider)
-                        .exportWorkgroup(folder.id);
+                        .exportWorkgroup(folder.id,
+                            includeDescriptors: include);
                     String? outputFile = await FilePicker.platform.saveFile(
                       dialogTitle: 'Export Workgroup',
                       fileName: '${folder.name}.apilens-workgroup.json',
@@ -511,6 +549,10 @@ void _showCreateWorkflowDialog(
           const SizedBox(height: AppTokens.s6),
           WorkflowTemplateSelector(
             onSelected: (Workflow template) async {
+              if (!await WorkflowActions.canReplace(context, ref) ||
+                  !context.mounted) {
+                return;
+              }
               final id = await ref
                   .read(savedWorkflowControllerProvider.notifier)
                   .createWorkflow(
@@ -522,12 +564,14 @@ void _showCreateWorkflowDialog(
                     edges: template.edges,
                   );
               if (context.mounted) {
+                final created = ref
+                    .read(savedWorkflowControllerProvider)
+                    .firstWhere((w) => w.id == id);
+                ref.read(workflowEditorProvider.notifier).loadWorkflow(
+                    created.id, created.name, created.nodes, created.edges,
+                    groupId: created.groupId);
+                ref.read(navigationProvider.notifier).setIndex(2);
                 Navigator.pop(context);
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            WorkflowEditorScreen(workflowIdToLoad: id)));
               }
             },
           ),
@@ -620,7 +664,10 @@ class _RequestTile extends ConsumerWidget {
       leadingLabel: req.method,
       leadingColor: _methodColor(req.method),
       onTap: () {
-        ref.read(requestNotifierProvider.notifier).restoreRequest(req);
+        ref.read(requestNotifierProvider.notifier).open(req);
+        ref.read(clientProtocolProvider.notifier).state = ClientProtocol.http;
+        ref.read(navigationProvider.notifier).setIndex(1);
+        Scaffold.maybeOf(context)?.closeDrawer();
       },
       trailing: PopupMenuButton<String>(
         icon: Icon(
@@ -631,12 +678,18 @@ class _RequestTile extends ConsumerWidget {
         padding: EdgeInsets.zero,
         splashRadius: 16,
         itemBuilder: (_) => [
+          PopupMenuItem<String>(
+              value: 'workflow',
+              child:
+                  Text(AppLocalizations.of(context).translate('add_workflow'))),
           const PopupMenuItem<String>(
               value: 'move_root', child: Text('Move to No Workgroup')),
           const PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
         ],
         onSelected: (value) {
-          if (value == 'move_root') {
+          if (value == 'workflow') {
+            addToWorkflow(context, ref, req);
+          } else if (value == 'move_root') {
             ref
                 .read(savedRequestControllerProvider.notifier)
                 .moveRequest(req.id, 'no-workgroup');
@@ -666,14 +719,7 @@ class _WorkflowTile extends ConsumerWidget {
       title: workflow.name,
       subtitle:
           '${workflow.nodes.length} nodes / ${workflow.edges.length} edges',
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => WorkflowEditorScreen(workflowIdToLoad: workflow.id),
-          ),
-        );
-      },
+      onTap: () => WorkflowActions.openSaved(context, ref, workflow),
       trailing: IconButton(
         icon: const Icon(Icons.delete_outline_rounded, size: 14),
         onPressed: () => ref

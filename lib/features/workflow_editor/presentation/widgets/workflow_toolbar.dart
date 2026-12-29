@@ -97,11 +97,7 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
                       ),
                     ),
                     const SizedBox(width: AppTokens.s2),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: veryCompact ? 180 : 280,
-                        minWidth: 130,
-                      ),
+                    Flexible(
                       child: TextField(
                         controller: _nameController,
                         focusNode: _nameFocusNode,
@@ -133,7 +129,7 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
                         ),
                       ),
                     ),
-                    if (!veryCompact) ...[
+                    if (!compact) ...[
                       const SizedBox(width: AppTokens.s2),
                       _SaveStateBadge(
                         isDirty: state.isDirty,
@@ -148,28 +144,30 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
                   icon: Icons.science_outlined,
                   label: l10n.translate('samples'),
                   compact: compact,
-                  onPressed: () => _showSamplesDialog(context),
+                  onPressed: () => showSamplesDialog(context, ref),
                 ),
-              const SizedBox(width: AppTokens.s1),
-              _ToolbarAction(
-                icon: Icons.add,
-                label: l10n.translate('new'),
-                compact: compact,
-                onPressed: () => WorkflowActions.handleNew(context, ref),
-              ),
-              _ToolbarAction(
-                icon: Icons.folder_open_outlined,
-                label: l10n.translate('open'),
-                compact: compact,
-                onPressed: () => WorkflowActions.handleOpen(context, ref),
-              ),
-              _ToolbarAction(
-                icon: Icons.save_outlined,
-                label: l10n.translate('save'),
-                compact: compact,
-                onPressed: () =>
-                    WorkflowActions.handleSave(context, ref, saveAs: false),
-              ),
+              if (!veryCompact) ...[
+                const SizedBox(width: AppTokens.s1),
+                _ToolbarAction(
+                  icon: Icons.add,
+                  label: l10n.translate('new'),
+                  compact: compact,
+                  onPressed: () => WorkflowActions.handleNew(context, ref),
+                ),
+                _ToolbarAction(
+                  icon: Icons.folder_open_outlined,
+                  label: l10n.translate('open'),
+                  compact: compact,
+                  onPressed: () => WorkflowActions.handleOpen(context, ref),
+                ),
+                _ToolbarAction(
+                  icon: Icons.save_outlined,
+                  label: l10n.translate('save'),
+                  compact: compact,
+                  onPressed: () =>
+                      WorkflowActions.handleSave(context, ref, saveAs: false),
+                ),
+              ],
               _ToolbarAction(
                 icon: Icons.play_arrow_rounded,
                 label: l10n.translate('run'),
@@ -179,7 +177,12 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
               ),
               _WorkflowOverflowMenu(
                 showSamples: veryCompact,
-                onSamples: () => _showSamplesDialog(context),
+                showPrimaryActions: veryCompact,
+                onSamples: () => showSamplesDialog(context, ref),
+                onNew: () => WorkflowActions.handleNew(context, ref),
+                onOpen: () => WorkflowActions.handleOpen(context, ref),
+                onSave: () =>
+                    WorkflowActions.handleSave(context, ref, saveAs: false),
                 onSaveAs: () =>
                     WorkflowActions.handleSave(context, ref, saveAs: true),
                 onExport: () => WorkflowActions.handleExport(context, ref),
@@ -191,88 +194,91 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
       },
     );
   }
+}
 
-  Future<void> _showSamplesDialog(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final theme = Theme.of(dialogContext);
+Future<void> showSamplesDialog(BuildContext context, WidgetRef ref) {
+  final l10n = AppLocalizations.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final theme = Theme.of(dialogContext);
 
-        return AlertDialog(
-          title: Text(l10n.translate('samples')),
-          content: SizedBox(
-            width: 460,
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: SampleWorkflows.samples.length,
-              separatorBuilder: (_, __) => const SizedBox(height: AppTokens.s2),
-              itemBuilder: (context, index) {
-                final workflow = SampleWorkflows.samples[index];
+      return AlertDialog(
+        title: Text(l10n.translate('samples')),
+        content: SizedBox(
+          width: 460,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: SampleWorkflows.samples.length,
+            separatorBuilder: (_, __) => const SizedBox(height: AppTokens.s2),
+            itemBuilder: (context, index) {
+              final workflow = SampleWorkflows.samples[index];
 
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                    onTap: () {
-                      ref.read(workflowEditorProvider.notifier).loadWorkflow(
-                            workflow.id,
-                            workflow.name,
-                            workflow.nodes,
-                            workflow.edges,
-                            groupId: workflow.groupId,
-                          );
-                      Navigator.of(dialogContext).pop();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(AppTokens.s3),
-                      decoration: BoxDecoration(
-                        color:
-                            theme.colorScheme.primary.withValues(alpha: 0.035),
-                        border: Border.all(color: theme.dividerColor),
-                        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.schema_outlined,
-                            size: 18,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: AppTokens.s2),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  workflow.name,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                  onTap: () async {
+                    if (!await WorkflowActions.canReplace(dialogContext, ref) ||
+                        !dialogContext.mounted) {
+                      return;
+                    }
+                    ref.read(workflowEditorProvider.notifier).loadWorkflow(
+                          workflow.id,
+                          workflow.name,
+                          workflow.nodes,
+                          workflow.edges,
+                          groupId: workflow.groupId,
+                        );
+                    Navigator.of(dialogContext).pop();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(AppTokens.s3),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.035),
+                      border: Border.all(color: theme.dividerColor),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.schema_outlined,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: AppTokens.s2),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                workflow.name,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${workflow.nodes.length} nodes / ${workflow.edges.length} edges',
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.58),
-                                  ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${workflow.nodes.length} nodes / ${workflow.edges.length} edges',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.58),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
 }
 
 class _SaveStateBadge extends StatelessWidget {
@@ -379,14 +385,22 @@ class _ToolbarAction extends StatelessWidget {
 
 class _WorkflowOverflowMenu extends StatelessWidget {
   final bool showSamples;
+  final bool showPrimaryActions;
   final VoidCallback onSamples;
+  final VoidCallback onNew;
+  final VoidCallback onOpen;
+  final VoidCallback onSave;
   final VoidCallback onSaveAs;
   final VoidCallback onExport;
   final VoidCallback onImport;
 
   const _WorkflowOverflowMenu({
     required this.showSamples,
+    required this.showPrimaryActions,
     required this.onSamples,
+    required this.onNew,
+    required this.onOpen,
+    required this.onSave,
     required this.onSaveAs,
     required this.onExport,
     required this.onImport,
@@ -402,6 +416,12 @@ class _WorkflowOverflowMenu extends StatelessWidget {
         switch (action) {
           case _WorkflowMenuAction.samples:
             onSamples();
+          case _WorkflowMenuAction.newWorkflow:
+            onNew();
+          case _WorkflowMenuAction.open:
+            onOpen();
+          case _WorkflowMenuAction.save:
+            onSave();
           case _WorkflowMenuAction.saveAs:
             onSaveAs();
           case _WorkflowMenuAction.export:
@@ -416,6 +436,20 @@ class _WorkflowOverflowMenu extends StatelessWidget {
             value: _WorkflowMenuAction.samples,
             child: Text(l10n.translate('samples')),
           ),
+        if (showPrimaryActions) ...[
+          PopupMenuItem(
+            value: _WorkflowMenuAction.newWorkflow,
+            child: Text(l10n.translate('new')),
+          ),
+          PopupMenuItem(
+            value: _WorkflowMenuAction.open,
+            child: Text(l10n.translate('open')),
+          ),
+          PopupMenuItem(
+            value: _WorkflowMenuAction.save,
+            child: Text(l10n.translate('save')),
+          ),
+        ],
         PopupMenuItem(
           value: _WorkflowMenuAction.saveAs,
           child: Text(l10n.translate('save_as')),
@@ -434,4 +468,12 @@ class _WorkflowOverflowMenu extends StatelessWidget {
   }
 }
 
-enum _WorkflowMenuAction { samples, saveAs, export, import }
+enum _WorkflowMenuAction {
+  samples,
+  newWorkflow,
+  open,
+  save,
+  saveAs,
+  export,
+  import,
+}

@@ -9,6 +9,18 @@
 
 ---
 
+## 分功能指南
+
+[한국어](docs/tutorials/ko.md) · [English](docs/tutorials/en.md) · [简体中文](docs/tutorials/zh.md)
+
+## 从请求到工作流
+
+启动后默认显示**请求**页面。**仪表板**汇总本机所有工作组的 HTTP 执行历史，默认显示最近 24 小时，也可以切换为 1 小时或 7 天。Load Hub 初始页面使用示例数据。
+
+**[分功能指南与五段字幕视频](docs/tutorials/zh.md)** · [观看仪表板演示](docs/tutorials/videos/dashboard-zh.mp4)
+
+每个 HTTP 标签页独立保留响应，支持将请求拖到画布并把 JSON 字段绑定到下一请求的 Bearer 认证。[快捷键和操作示例](USER_GUIDE_CN.md)
+
 ## 🎯 项目目的
 
 在现代软件开发中，开发人员经常需要切换多个互不关联的工具：使用 Postman 测试 REST，编写自定义脚本实现自动化，以及使用专门的客户端测试 WebSocket 或 GraphQL。**ApiLens** 的诞生就是为了将这些体验统一到一个无缝的平台中。
@@ -28,10 +40,12 @@
 - **实时可视化调试**：实时观看工作流的执行。成功的路径变为**绿色**，失败变为**红色**，活动节点会以**蓝色**光晕脉动显示。
 - **工作流模板**：内置场景库，如“认证流程”、“CRUD 同步”和“GraphQL 资源管理器”。
 
-### 📊 实时仪表板与分析
-- **中央控制中心**：启动应用程序时首先看到的专业级仪表板。一目了然地掌握整个 API 生态系统的健康状况。
-- **性能指标可视化**：通过实时统计卡片提供 API 健康检查、平均响应时间、请求成功率和错误率。
-- **流量趋势**：使用精美的图表可视化过去 24 小时的流量变化，即时发现系统瓶颈。
+### 🧭 Load Hub 分布式性能测试
+- **远程工作流压测**：将一个 Workflow 分配给多台远程机器上的代理执行，支持类似 LoadRunner 的性能测试流程。
+- **远程机器与代理管理**：集中查看机器状态、代理 heartbeat、容量、版本、连接健康度、CPU、内存、disk I/O 和 network 吞吐。
+- **实时指标汇总**：汇总代理侧 `MetricWindowEvent`，展示 RPS、错误率和 p50/p90/p95/p99 延迟。
+- **代理升级编排**：通过 drain、install、restart、health check、rollback 流程分阶段升级远程代理。
+- **报告导出**：将完成的执行结果导出为 JSON、CSV 或 Markdown 报告。
 
 ### 🛠 专业开发人员工具
 - **多协议支持**：功能齐全的客户端，支持 REST、WebSocket（支持子协议）和 GraphQL（支持变量和内省）。
@@ -48,19 +62,14 @@
 
 ## 📖 如何使用
 
-### 1. 通过仪表板掌握现状
-启动 ApiLens 后，首先会显示 **仪表板** 选项卡。
-- 检查实时 API 健康状态和响应性能。
-- 通过最近运行的 API 性能指标诊断当前系统状态。
-
-### 2. 使用工作组进行组织
+### 1. 使用工作组进行组织
 ApiLens 使用**工作组**来保持项目的独立性。
 - 点击侧边栏中的 **+** 图标创建您的第一个项目。
 - 使用**导入 (Import)** 功能引入现有的 OpenAPI (Swagger) JSON/YAML 文件。
 
 ### 2. 构建您的第一个请求
 - 从顶部选项卡中选择协议 (REST/WS/GQL)。
-- 输入您的 URL 和参数。ApiLens 支持**模板变量** `{{ variable_name }}`，可实现动态解析。
+- 输入您的 URL 和参数。ApiLens 支持**模板变量** `{{variable_name}}`，可实现动态解析。
 - 点击 **发送 (Send)** 查看格式化的响应、标头和执行时间。
 
 ### 3. 设计可视化工作流
@@ -69,7 +78,13 @@ ApiLens 使用**工作组**来保持项目的独立性。
 - 连接端口以定义逻辑流（例如：将登录节点的 `success` 输出连接到获取节点的 `input`）。
 - 点击 **运行 (Run)** 执行并观看实时可视化调试。
 
-### 4. 利用命令面板提升效率
+### 4. 使用 Load Hub 监控性能测试
+- 从主导航打开 **Load Hub**。
+- 在 Machines 和 Machine Health 中查看远程机器、代理状态、CPU、内存、disk I/O 和 network 吞吐。
+- 在 Runs 和 Metrics 中查看分布式执行、RPS、错误率和延迟百分位。
+- 在 Agent Updates 中跟踪分阶段升级和 rollback 状态。
+
+### 5. 利用命令面板提升效率
 - 随时按下 **Cmd + K** (或 **Ctrl + K**)。
 - 输入以搜索特定的请求、工作流或应用程序命令。
 - 使用方向键和 **Enter** 键即时跳转。
@@ -93,6 +108,9 @@ ApiLens 使用**工作组**来保持项目的独立性。
 ### 📖 指南
 - **安装方法**: [完整安装指南](docs/INSTALLATION_GUIDE_CN.md)
 - **使用方法**: [详细使用指南](docs/USAGE_GUIDE_CN.md)
+- **Load Hub 设计**: [远程 Load Runner 设计](docs/REMOTE_LOAD_RUNNER_DESIGN.ko.md)
+- **Load Hub 运维**: [Load Hub 运维指南](docs/LOAD_HUB_OPERATIONS.ko.md)
+- **Load Hub Docker 验证**: [testainers 验证指南](docs/LOAD_HUB_TESTCONTAINERS.ko.md)
 - **开发指南**: [面向开发人员的技术指南](docs/DEVELOP_GUIDE_KO.md)
 
 ### 🛠 本地开发
@@ -104,6 +122,7 @@ ApiLens 使用**工作组**来保持项目的独立性。
 
 ## 🌍 相关资源
 - **使用指南**：[详细使用指南](docs/USAGE_GUIDE_CN.md)
+- **Load Hub 文档**：[设计](docs/REMOTE_LOAD_RUNNER_DESIGN.ko.md)、[运维](docs/LOAD_HUB_OPERATIONS.ko.md)、[远程代理设置](docs/REMOTE_AGENT_SETUP.ko.md)
 - **技术文档**：查看 `docs/` 目录中的协议特定指南（GraphQL、WebSocket）。
 
 ---

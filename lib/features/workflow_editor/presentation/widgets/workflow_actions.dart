@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/navigation_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
+import 'dart:convert';
+import '../../../environments/providers/environment_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/models/workflow.dart';
 import '../../application/workflow_editor_controller.dart';
@@ -15,6 +18,25 @@ import '../../../workgroup/application/workgroup_controller.dart';
 // Check where activeWorkgroupIdProvider is: workgroup_controller.dart
 
 class WorkflowActions {
+  static Future<bool> canReplace(BuildContext context, WidgetRef ref) async {
+    if (!ref.read(workflowEditorProvider).isDirty) return true;
+    return _showDiscardConfirm(context);
+  }
+
+  static Future<void> openSaved(
+      BuildContext context, WidgetRef ref, Workflow workflow) async {
+    final current = ref.read(workflowEditorProvider);
+    if (current.id != workflow.id) {
+      if (current.isDirty && !await _showDiscardConfirm(context)) return;
+      if (!context.mounted) return;
+      ref.read(workflowEditorProvider.notifier).loadWorkflow(
+          workflow.id, workflow.name, workflow.nodes, workflow.edges,
+          groupId: workflow.groupId);
+    }
+    ref.read(navigationProvider.notifier).setIndex(2);
+    Scaffold.maybeOf(context)?.closeDrawer();
+  }
+
   static Future<void> handleNew(BuildContext context, WidgetRef ref) async {
     final state = ref.read(workflowEditorProvider);
     if (state.isDirty) {
@@ -227,7 +249,25 @@ class WorkflowActions {
       if (!proceed) return;
     }
 
-    ref.read(workflowRunnerProvider.notifier).run(state.nodes, state.edges);
+    final id = ref.read(activeEnvironmentIdProvider);
+    Map<String, String> environment = {};
+    if (id != null) {
+      try {
+        final list = await ref.read(environmentListProvider.future);
+        environment = Map<String, String>.from(
+            jsonDecode(list.firstWhere((e) => e.id == id).variablesJson));
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Check environment settings')));
+        }
+        return;
+      }
+    }
+    if (!context.mounted) return;
+    ref
+        .read(workflowRunnerProvider.notifier)
+        .run(state.nodes, state.edges, environment: environment);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Workflow execution started...')));

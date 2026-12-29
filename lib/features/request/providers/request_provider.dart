@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../workgroup/application/workgroup_controller.dart';
 import '../models/request_model.dart';
@@ -7,12 +8,26 @@ part 'request_provider.g.dart';
 
 @riverpod
 class RequestNotifier extends _$RequestNotifier {
+  final _drafts = <String, RequestModel>{};
+  final _baseline = <String, String>{};
+
+  List<RequestModel> get tabs =>
+      [for (final item in _drafts.values) item.id == state.id ? state : item];
+  bool dirty(RequestModel r) => _baseline[r.id] != jsonEncode(r.toJson());
+
+  RequestModel _register(RequestModel model) {
+    _drafts[model.id] = model;
+    _baseline[model.id] = jsonEncode(model.toJson());
+    return model;
+  }
+
   @override
   RequestModel build() {
     // Auto-assign to active workgroup on creation
     // We use read() to avoid rebuilding when selection changes while editing
     final activeGroupId = ref.read(activeWorkgroupIdProvider);
-    return RequestModel.initial(groupId: activeGroupId ?? 'no-workgroup');
+    return _register(
+        RequestModel.initial(groupId: activeGroupId ?? 'no-workgroup'));
   }
 
   void updateMethod(String method) {
@@ -91,18 +106,51 @@ class RequestNotifier extends _$RequestNotifier {
     state = state.copyWith(authData: data);
   }
 
+  void open(RequestModel next, {bool unsaved = false}) {
+    if (next.id == state.id) return;
+    _drafts[state.id] = state;
+    state = _drafts[next.id] ?? _register(next);
+    if (unsaved) _baseline.remove(next.id);
+  }
+
   void restoreRequest(RequestModel model) {
-    // Use the model's group ID, not new session's
-    // But generate new ID for the session?
-    // Usually restore is "Edit this request".
-    // If it's "Edit", we keep ID?
-    // If this provider is used for "New Request" and "Edit Request", we need to be careful.
-    // Assuming this provider is the "Editor Buffer".
-    state = model;
+    if (state.id == model.id) {
+      state = model;
+    } else {
+      open(model);
+    }
+  }
+
+  void saved(RequestModel original, RequestModel saved) {
+    if (saved.id != original.id) {
+      open(saved);
+      return;
+    }
+    if (!_drafts.containsKey(saved.id)) return;
+    _baseline[saved.id] = jsonEncode(saved.toJson());
+    final latest = state.id == saved.id ? state : _drafts[saved.id]!;
+    final updated = latest.copyWith(name: saved.name, groupId: saved.groupId);
+    _drafts[saved.id] = updated;
+    if (state.id == saved.id) state = updated;
+  }
+
+  void close(String id) {
+    final index = _drafts.keys.toList().indexOf(id);
+    if (index < 0) return;
+    _drafts.remove(id);
+    _baseline.remove(id);
+    if (state.id != id) {
+      state = state.copyWith();
+    } else if (_drafts.isEmpty) {
+      state = _register(RequestModel.initial(
+          groupId: ref.read(activeWorkgroupIdProvider) ?? 'no-workgroup'));
+    } else {
+      state = _drafts.values.elementAt(index.clamp(0, _drafts.length - 1));
+    }
   }
 
   void resetForNewRequest() {
-    final activeGroupId = ref.read(activeWorkgroupIdProvider);
-    state = RequestModel.initial(groupId: activeGroupId ?? 'no-workgroup');
+    open(RequestModel.initial(
+        groupId: ref.read(activeWorkgroupIdProvider) ?? 'no-workgroup'));
   }
 }

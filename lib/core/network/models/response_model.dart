@@ -9,6 +9,15 @@ class ResponseModel {
   final dynamic jsonBody; // Parsed JSON (if applicable)
   final int durationMs;
   final int sizeBytes;
+  final Uint8List? rawBodyBytes;
+  final String? decodeError;
+  final String? messageType;
+  final String? schemaHash;
+  final List<String> warnings;
+  final bool protobufResponse;
+  final int encodeDurationMs;
+  final int decodeDurationMs;
+  final bool truncated;
   final String? error; // standard error message if any
 
   const ResponseModel({
@@ -19,6 +28,15 @@ class ResponseModel {
     this.jsonBody,
     required this.durationMs,
     required this.sizeBytes,
+    this.rawBodyBytes,
+    this.decodeError,
+    this.messageType,
+    this.schemaHash,
+    this.warnings = const [],
+    this.protobufResponse = false,
+    this.encodeDurationMs = 0,
+    this.decodeDurationMs = 0,
+    this.truncated = false,
     this.error,
   });
 

@@ -26,10 +26,12 @@ class RequestHeaderBuilder {
     autoHeaders['User-Agent'] = _userAgent;
 
     // 3. Accept
-    autoHeaders['Accept'] = '*/*';
+    autoHeaders['Accept'] = request.protobuf?.decodeResponse == true
+        ? 'application/protobuf'
+        : '*/*';
 
     // 4. Accept-Encoding
-    autoHeaders['Accept-Encoding'] = 'gzip, deflate, br';
+    autoHeaders['Accept-Encoding'] = 'gzip, deflate';
 
     // 5. Connection
     autoHeaders['Connection'] = 'keep-alive';
@@ -38,6 +40,9 @@ class RequestHeaderBuilder {
     // Only set if not explicitly empty or if method supports body
     if (_methodSupportsBody(request.method)) {
       switch (request.bodyType) {
+        case RequestBodyType.protobuf:
+          autoHeaders['Content-Type'] = 'application/protobuf';
+          break;
         case RequestBodyType.json:
           autoHeaders['Content-Type'] = 'application/json';
           break;

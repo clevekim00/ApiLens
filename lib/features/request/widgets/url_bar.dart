@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../request/providers/request_provider.dart';
 import '../../../../core/ui/tokens/app_tokens.dart';
 import '../../../../core/ui/components/app_input.dart';
-import '../../../../core/widgets/info_button.dart';
 
 class MethodSelector extends ConsumerWidget {
   const MethodSelector({super.key});
@@ -33,7 +32,7 @@ class MethodSelector extends ConsumerWidget {
       children: [
         Container(
           width: 110,
-          height: 36,
+          height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: Theme.of(context).inputDecorationTheme.fillColor,
@@ -49,7 +48,16 @@ class MethodSelector extends ConsumerWidget {
                 fontWeight: FontWeight.bold,
                 color: _getMethodColor(method),
               ),
-              items: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH']
+              items: {
+                'GET',
+                'POST',
+                'PUT',
+                'DELETE',
+                'PATCH',
+                'HEAD',
+                'OPTIONS',
+                method
+              }
                   .map((m) => DropdownMenuItem(
                         value: m,
                         child: Text(m,
@@ -66,12 +74,6 @@ class MethodSelector extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(width: AppTokens.s2),
-        const InfoButton(
-          title: 'HTTP Methods',
-          message:
-              'GET: Retrieve data\nPOST: Create new data\nPUT: Replace existing data\nPATCH: Partial update\nDELETE: Remove data',
-        ),
       ],
     );
   }
@@ -79,7 +81,8 @@ class MethodSelector extends ConsumerWidget {
 
 class UrlInput extends ConsumerStatefulWidget {
   final VoidCallback? onSubmitted;
-  const UrlInput({super.key, this.onSubmitted});
+  final FocusNode? focusNode;
+  const UrlInput({super.key, this.onSubmitted, this.focusNode});
 
   @override
   ConsumerState<UrlInput> createState() => _UrlInputState();
@@ -109,9 +112,10 @@ class _UrlInputState extends ConsumerState<UrlInput> {
       children: [
         Expanded(
           child: SizedBox(
-            height: 36,
+            height: 40,
             child: AppInput(
               controller: _controller,
+              focusNode: widget.focusNode,
               hintText: 'https://api.example.com/v1/resource',
               mono: true,
               onChanged: (val) =>
@@ -119,12 +123,6 @@ class _UrlInputState extends ConsumerState<UrlInput> {
               onSubmitted: (_) => widget.onSubmitted?.call(),
             ),
           ),
-        ),
-        const SizedBox(width: AppTokens.s2),
-        const InfoButton(
-          title: 'Dynamic URLs',
-          message:
-              'You can use environment variables in your URL.\n\nExample: {{base_url}}/users/{{id}}\n\nDefine variables in the Environment selector (top right).',
         ),
       ],
     );
