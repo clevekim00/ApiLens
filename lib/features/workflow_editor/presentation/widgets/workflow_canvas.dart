@@ -13,7 +13,9 @@ import '../../../execution/domain/models/execution_models.dart';
 import 'node_widget.dart';
 import 'edge_painter.dart';
 import 'edge_path_util.dart'; // NEW
-import '../../../../core/widgets/empty_state_widget.dart';
+import 'workflow_toolbar.dart';
+import '../../application/request_bridge.dart';
+import '../../../request/application/saved_request_controller.dart';
 
 class WorkflowCanvas extends ConsumerStatefulWidget {
   const WorkflowCanvas({super.key});
@@ -206,342 +208,400 @@ class _WorkflowCanvasState extends ConsumerState<WorkflowCanvas> {
     final edges = state.edges;
     final connectingNodeId = state.connectingNodeId;
 
-    return DragTarget<Map<String, String>>(
-      onAcceptWithDetails: (details) =>
-          _addDroppedNode(details.data, details.offset),
-      builder: (context, candidateData, rejectedData) {
-        return Container(
-          key: _viewportKey,
-          color: Theme.of(context)
-              .colorScheme
-              .surfaceContainerHighest
-              .withValues(alpha: 0.3),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: () {
-                    // Click on canvas background
-                    ref.read(workflowEditorProvider.notifier).selectNode(null);
-                    _focusNode.requestFocus();
-                  },
-                  child: KeyboardListener(
-                    focusNode: _focusNode,
-                    onKeyEvent: (event) {
-                      if (event is KeyDownEvent) {
-                        if (event.logicalKey == LogicalKeyboardKey.delete ||
-                            event.logicalKey == LogicalKeyboardKey.backspace) {
-                          final selectedNodes =
-                              ref.read(workflowEditorProvider).selectedNodeIds;
-                          final selectedEdge =
-                              ref.read(workflowEditorProvider).selectedEdgeId;
-
-                          if (selectedNodes.isNotEmpty) {
+    ref.listen(workflowEditorProvider.select((s) => s.nodes.length),
+        (before, after) {
+      if (after > 1 && after != before) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _fitToNodes(ref.read(workflowEditorProvider).nodes);
+        });
+      }
+    });
+    return DragTarget<String>(
+        onAcceptWithDetails: (details) {
+          final r = ref
+              .read(savedRequestControllerProvider)
+              .where((i) => i.id == details.data)
+              .firstOrNull;
+          if (r != null) {
+            addToWorkflow(context, ref, r,
+                at: _snapToGrid(_toWorld(details.offset)));
+          }
+        },
+        builder: (ctx, items, _) => DragTarget<Map<String, String>>(
+              onAcceptWithDetails: (details) =>
+                  _addDroppedNode(details.data, details.offset),
+              builder: (context, candidateData, rejectedData) {
+                return Container(
+                  key: _viewportKey,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest
+                      .withValues(alpha: 0.3),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: GestureDetector(
+                          onTap: () {
+                            // Click on canvas background
                             ref
                                 .read(workflowEditorProvider.notifier)
-                                .deleteNodes(selectedNodes);
-                          } else if (selectedEdge != null) {
-                            ref
-                                .read(workflowEditorProvider.notifier)
-                                .deleteEdge(selectedEdge);
-                          }
-                        }
-                      }
-                    },
-                    child: InteractiveViewer(
-                      transformationController: _transformationController,
-                      boundaryMargin: const EdgeInsets.all(double.infinity),
-                      minScale: _minScale,
-                      maxScale: _maxScale,
-                      panEnabled: _panEnabled, // Controlled by listener
-                      constrained: false, // Infinite canvas
-                      child: Listener(
-                        onPointerDown: (event) {
-                          // Check for right click
-                          final isRightClick =
-                              event.kind == PointerDeviceKind.mouse &&
-                                  event.buttons == kSecondaryMouseButton;
+                                .selectNode(null);
+                            _focusNode.requestFocus();
+                          },
+                          child: KeyboardListener(
+                            focusNode: _focusNode,
+                            onKeyEvent: (event) {
+                              if (event is KeyDownEvent) {
+                                if (event.logicalKey ==
+                                        LogicalKeyboardKey.delete ||
+                                    event.logicalKey ==
+                                        LogicalKeyboardKey.backspace) {
+                                  final selectedNodes = ref
+                                      .read(workflowEditorProvider)
+                                      .selectedNodeIds;
+                                  final selectedEdge = ref
+                                      .read(workflowEditorProvider)
+                                      .selectedEdgeId;
 
-                          final localPos = event.localPosition;
-                          final edgeId = _findEdgeAt(localPos, nodes, edges);
-                          final nodeId = _findNodeAt(localPos, nodes);
+                                  if (selectedNodes.isNotEmpty) {
+                                    ref
+                                        .read(workflowEditorProvider.notifier)
+                                        .deleteNodes(selectedNodes);
+                                  } else if (selectedEdge != null) {
+                                    ref
+                                        .read(workflowEditorProvider.notifier)
+                                        .deleteEdge(selectedEdge);
+                                  }
+                                }
+                              }
+                            },
+                            child: InteractiveViewer(
+                              transformationController:
+                                  _transformationController,
+                              boundaryMargin:
+                                  const EdgeInsets.all(double.infinity),
+                              minScale: _minScale,
+                              maxScale: _maxScale,
+                              panEnabled: _panEnabled, // Controlled by listener
+                              constrained: false, // Infinite canvas
+                              child: Listener(
+                                onPointerDown: (event) {
+                                  // Check for right click
+                                  final isRightClick = event.kind ==
+                                          PointerDeviceKind.mouse &&
+                                      event.buttons == kSecondaryMouseButton;
 
-                          if (isRightClick) {
-                            _showContextMenu(event.position, nodeId, edgeId);
-                            return;
-                          }
+                                  final localPos = event.localPosition;
+                                  final edgeId =
+                                      _findEdgeAt(localPos, nodes, edges);
+                                  final nodeId = _findNodeAt(localPos, nodes);
 
-                          if (edgeId != null) {
-                            // Hit Edge -> Select & Disable Pan
-                            ref
-                                .read(workflowEditorProvider.notifier)
-                                .selectEdge(edgeId);
-                            setState(() {
-                              _panEnabled = false;
-                            });
-                          } else {
-                            // Hit Empty -> Enable Pan (if not hitting node)
-                            setState(() {
-                              _panEnabled = true;
-                            });
-                          }
-                        },
-                        onPointerUp: (_) {
-                          setState(() => _panEnabled = true);
-                        },
-                        onPointerCancel: (_) {
-                          setState(() => _panEnabled = true);
-                        },
-                        child: SizedBox(
-                          width: _canvasSize.width,
-                          height: _canvasSize.height,
-                          child: Stack(
-                            key: _canvasKey,
-                            children: [
-                              // Grid Pattern
-                              Positioned.fill(
-                                child: CustomPaint(
-                                  painter: GridPainter(
-                                      color: Theme.of(context)
-                                          .dividerColor
-                                          .withValues(alpha: 0.2)),
-                                ),
-                              ),
+                                  if (isRightClick) {
+                                    _showContextMenu(
+                                        event.position, nodeId, edgeId);
+                                    return;
+                                  }
 
-                              // Edges (Behind nodes)
-                              Positioned.fill(
-                                child: CustomPaint(
-                                  painter: EdgePainter(
-                                    nodes: nodes,
-                                    edges: edges,
-                                    selectedEdgeId: state.selectedEdgeId,
-                                    traversedEdgeIds:
-                                        runnerState.traversedEdgeIds,
+                                  if (edgeId != null) {
+                                    // Hit Edge -> Select & Disable Pan
+                                    ref
+                                        .read(workflowEditorProvider.notifier)
+                                        .selectEdge(edgeId);
+                                    setState(() {
+                                      _panEnabled = false;
+                                    });
+                                  } else {
+                                    // Hit Empty -> Enable Pan (if not hitting node)
+                                    setState(() {
+                                      _panEnabled = true;
+                                    });
+                                  }
+                                },
+                                onPointerUp: (_) {
+                                  setState(() => _panEnabled = true);
+                                },
+                                onPointerCancel: (_) {
+                                  setState(() => _panEnabled = true);
+                                },
+                                child: SizedBox(
+                                  width: _canvasSize.width,
+                                  height: _canvasSize.height,
+                                  child: Stack(
+                                    key: _canvasKey,
+                                    children: [
+                                      // Grid Pattern
+                                      Positioned.fill(
+                                        child: CustomPaint(
+                                          painter: GridPainter(
+                                              color: Theme.of(context)
+                                                  .dividerColor
+                                                  .withValues(alpha: 0.2)),
+                                        ),
+                                      ),
+
+                                      // Edges (Behind nodes)
+                                      Positioned.fill(
+                                        child: CustomPaint(
+                                          painter: EdgePainter(
+                                            nodes: nodes,
+                                            edges: edges,
+                                            selectedEdgeId:
+                                                state.selectedEdgeId,
+                                            traversedEdgeIds:
+                                                runnerState.traversedEdgeIds,
+                                          ),
+                                        ),
+                                      ),
+
+                                      // Nodes
+                                      ...nodes.map((node) {
+                                        final execResult =
+                                            runnerState.results[node.id];
+                                        final isRunning = execResult?.status ==
+                                            NodeStatus.running;
+                                        final isSuccess = execResult?.status ==
+                                            NodeStatus.success;
+                                        final isFailure = execResult?.status ==
+                                            NodeStatus.failure;
+
+                                        return Positioned(
+                                          left: node.x,
+                                          top: node.y,
+                                          child: NodeWidget(
+                                              node: node,
+                                              isActive: state.selectedNodeIds
+                                                  .contains(node.id),
+                                              isRunning: isRunning,
+                                              isSuccess: isSuccess,
+                                              hasError: isFailure,
+                                              onDragStart: (globalPos) {
+                                                final worldPos =
+                                                    _toWorld(globalPos);
+                                                _dragNodeId = node.id;
+                                                _grabOffset = worldPos -
+                                                    Offset(node.x, node.y);
+                                                setState(
+                                                    () => _panEnabled = false);
+                                              },
+                                              onDragUpdate: (globalPos) {
+                                                if (_dragNodeId != node.id) {
+                                                  return;
+                                                }
+                                                final worldPos =
+                                                    _toWorld(globalPos);
+                                                final newPos =
+                                                    worldPos - _grabOffset;
+                                                final snappedPos =
+                                                    _snapToGrid(newPos);
+
+                                                final deltaX =
+                                                    snappedPos.dx - node.x;
+                                                final deltaY =
+                                                    snappedPos.dy - node.y;
+
+                                                if (deltaX == 0 &&
+                                                    deltaY == 0) {
+                                                  return;
+                                                }
+
+                                                final notifier = ref.read(
+                                                    workflowEditorProvider
+                                                        .notifier);
+
+                                                // If dragged node is in selection, move all selected nodes
+                                                if (state.selectedNodeIds
+                                                    .contains(node.id)) {
+                                                  for (final sid in state
+                                                      .selectedNodeIds) {
+                                                    final n = state.nodes
+                                                        .firstWhere(
+                                                            (n) => n.id == sid);
+                                                    notifier.setNodePosition(
+                                                        sid,
+                                                        n.x + deltaX,
+                                                        n.y + deltaY);
+                                                  }
+                                                } else {
+                                                  // Otherwise just move this node
+                                                  notifier.setNodePosition(
+                                                      node.id,
+                                                      snappedPos.dx,
+                                                      snappedPos.dy);
+                                                }
+                                              },
+                                              onDragEnd: () {
+                                                _dragNodeId = null;
+                                                _grabOffset = Offset.zero;
+                                                setState(
+                                                    () => _panEnabled = true);
+                                              },
+                                              onTap: () {
+                                                final isShiftPressed =
+                                                    HardwareKeyboard.instance
+                                                        .isShiftPressed;
+                                                ref
+                                                    .read(workflowEditorProvider
+                                                        .notifier)
+                                                    .selectNode(node.id,
+                                                        multi: isShiftPressed);
+                                              },
+                                              onToggleCompact: () {
+                                                ref
+                                                    .read(workflowEditorProvider
+                                                        .notifier)
+                                                    .toggleNodeCompact(node.id);
+                                              },
+                                              onPortTap: (portKey, globalPos) {
+                                                final isInput = node
+                                                    .inputPortKeys
+                                                    .contains(portKey);
+
+                                                if (isInput) {
+                                                  ref
+                                                      .read(
+                                                          workflowEditorProvider
+                                                              .notifier)
+                                                      .completeConnection(
+                                                          node.id, portKey);
+                                                } else {
+                                                  ref
+                                                      .read(
+                                                          workflowEditorProvider
+                                                              .notifier)
+                                                      .startConnection(
+                                                          node.id, portKey);
+                                                }
+                                              }),
+                                        );
+                                      }),
+                                    ],
                                   ),
                                 ),
                               ),
-
-                              // Nodes
-                              ...nodes.map((node) {
-                                final execResult = runnerState.results[node.id];
-                                final isRunning =
-                                    execResult?.status == NodeStatus.running;
-                                final isSuccess =
-                                    execResult?.status == NodeStatus.success;
-                                final isFailure =
-                                    execResult?.status == NodeStatus.failure;
-
-                                return Positioned(
-                                  left: node.x,
-                                  top: node.y,
-                                  child: NodeWidget(
-                                      node: node,
-                                      isActive: state.selectedNodeIds
-                                          .contains(node.id),
-                                      isRunning: isRunning,
-                                      isSuccess: isSuccess,
-                                      hasError: isFailure,
-                                      onDragStart: (globalPos) {
-                                        final worldPos = _toWorld(globalPos);
-                                        _dragNodeId = node.id;
-                                        _grabOffset =
-                                            worldPos - Offset(node.x, node.y);
-                                        setState(() => _panEnabled = false);
-                                      },
-                                      onDragUpdate: (globalPos) {
-                                        if (_dragNodeId != node.id) return;
-                                        final worldPos = _toWorld(globalPos);
-                                        final newPos = worldPos - _grabOffset;
-                                        final snappedPos = _snapToGrid(newPos);
-
-                                        final deltaX = snappedPos.dx - node.x;
-                                        final deltaY = snappedPos.dy - node.y;
-
-                                        if (deltaX == 0 && deltaY == 0) return;
-
-                                        final notifier = ref.read(
-                                            workflowEditorProvider.notifier);
-
-                                        // If dragged node is in selection, move all selected nodes
-                                        if (state.selectedNodeIds
-                                            .contains(node.id)) {
-                                          for (final sid
-                                              in state.selectedNodeIds) {
-                                            final n = state.nodes
-                                                .firstWhere((n) => n.id == sid);
-                                            notifier.setNodePosition(sid,
-                                                n.x + deltaX, n.y + deltaY);
-                                          }
-                                        } else {
-                                          // Otherwise just move this node
-                                          notifier.setNodePosition(node.id,
-                                              snappedPos.dx, snappedPos.dy);
-                                        }
-                                      },
-                                      onDragEnd: () {
-                                        _dragNodeId = null;
-                                        _grabOffset = Offset.zero;
-                                        setState(() => _panEnabled = true);
-                                      },
-                                      onTap: () {
-                                        final isShiftPressed = HardwareKeyboard
-                                            .instance.isShiftPressed;
-                                        ref
-                                            .read(
-                                                workflowEditorProvider.notifier)
-                                            .selectNode(node.id,
-                                                multi: isShiftPressed);
-                                      },
-                                      onToggleCompact: () {
-                                        ref
-                                            .read(
-                                                workflowEditorProvider.notifier)
-                                            .toggleNodeCompact(node.id);
-                                      },
-                                      onPortTap: (portKey, globalPos) {
-                                        final isInput = node.inputPortKeys
-                                            .contains(portKey);
-
-                                        if (isInput) {
-                                          ref
-                                              .read(workflowEditorProvider
-                                                  .notifier)
-                                              .completeConnection(
-                                                  node.id, portKey);
-                                        } else {
-                                          ref
-                                              .read(workflowEditorProvider
-                                                  .notifier)
-                                              .startConnection(
-                                                  node.id, portKey);
-                                        }
-                                      }),
-                                );
-                              }),
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-              if (nodes.length <= 1)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: EmptyStateWidget(
-                      icon: Icons.account_tree_outlined,
-                      title: 'Canvas is Empty',
-                      description:
-                          'Drag nodes from the left palette to start building your workflow.',
-                      actionLabel: 'Browse Templates',
-                      onAction: () {
-                        // This will trigger the template selector logic or a search in command palette
-                      },
-                    ),
-                  ),
-                ),
-              Positioned(
-                top: AppTokens.s3,
-                right: AppTokens.s3,
-                child: _CanvasControls(
-                  scale: _currentScale,
-                  isAllCompact:
-                      nodes.isNotEmpty && nodes.every((n) => n.isCompact),
-                  onZoomIn: () => _zoomBy(1.2),
-                  onZoomOut: () => _zoomBy(1 / 1.2),
-                  onFit: () => _fitToNodes(nodes),
-                  onReset: _resetZoom,
-                  onToggleAllCompact: (compact) {
-                    ref
-                        .read(workflowEditorProvider.notifier)
-                        .setAllNodesCompact(compact);
-                  },
-                ),
-              ),
-              if (nodes.length > 1 &&
-                  _viewportSize.width >= 520 &&
-                  _viewportSize.height >= 340)
-                Positioned(
-                  right: AppTokens.s3,
-                  bottom: AppTokens.s3,
-                  child: _CanvasMiniMap(
-                    nodes: nodes,
-                    edges: edges,
-                    transform: _transformationController.value,
-                    viewportSize: _viewportSize,
-                    canvasSize: _canvasSize,
-                    nodeSize: _nodeSize,
-                    onMove: (worldOffset) {
-                      final viewport = _viewportSize;
-                      final currentScale = _currentScale;
-                      _transformationController.value = Matrix4.identity()
-                        ..translateByDouble(
-                          viewport.width / 2 - worldOffset.dx * currentScale,
-                          viewport.height / 2 - worldOffset.dy * currentScale,
-                          0,
-                          1,
-                        )
-                        ..scaleByDouble(currentScale, currentScale, 1, 1);
-                    },
-                  ),
-                ),
-
-              // Fixed Connection Feedback Overlay (Outside InteractiveViewer)
-              if (connectingNodeId != null)
-                Positioned(
-                  top: 24,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Material(
-                      elevation: 8,
-                      borderRadius: BorderRadius.circular(24),
-                      color: Colors.blue.shade700,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 24, vertical: 12),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color:
-                                        Colors.white.withValues(alpha: 0.8))),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'Connection Mode: Click a target Input Port to finish',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              icon: const Icon(Icons.close,
-                                  color: Colors.white, size: 18),
-                              onPressed: () => ref
-                                  .read(workflowEditorProvider.notifier)
-                                  .cancelConnection(),
-                              tooltip: 'Cancel Connection',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                            )
-                          ],
+                      if (nodes.isEmpty ||
+                          (nodes.length == 1 && nodes.first.type == 'start'))
+                        Positioned(
+                            bottom: 16,
+                            left: 12,
+                            right: 12,
+                            child: Center(
+                                child: FilledButton.tonalIcon(
+                                    key: const Key('browse_templates'),
+                                    onPressed: () =>
+                                        showSamplesDialog(context, ref),
+                                    icon: const Icon(
+                                        Icons.library_books_outlined,
+                                        size: 18),
+                                    label: const Text('Browse Templates')))),
+                      Positioned(
+                        top: AppTokens.s3,
+                        right: AppTokens.s3,
+                        child: _CanvasControls(
+                          scale: _currentScale,
+                          isAllCompact: nodes.isNotEmpty &&
+                              nodes.every((n) => n.isCompact),
+                          onZoomIn: () => _zoomBy(1.2),
+                          onZoomOut: () => _zoomBy(1 / 1.2),
+                          onFit: () => _fitToNodes(nodes),
+                          onReset: _resetZoom,
+                          onToggleAllCompact: (compact) {
+                            ref
+                                .read(workflowEditorProvider.notifier)
+                                .setAllNodesCompact(compact);
+                          },
                         ),
                       ),
-                    ),
+                      if (nodes.length > 1 &&
+                          _viewportSize.width >= 520 &&
+                          _viewportSize.height >= 340)
+                        Positioned(
+                          right: AppTokens.s3,
+                          bottom: AppTokens.s3,
+                          child: _CanvasMiniMap(
+                            nodes: nodes,
+                            edges: edges,
+                            transform: _transformationController.value,
+                            viewportSize: _viewportSize,
+                            canvasSize: _canvasSize,
+                            nodeSize: _nodeSize,
+                            onMove: (worldOffset) {
+                              final viewport = _viewportSize;
+                              final currentScale = _currentScale;
+                              _transformationController.value =
+                                  Matrix4.identity()
+                                    ..translateByDouble(
+                                      viewport.width / 2 -
+                                          worldOffset.dx * currentScale,
+                                      viewport.height / 2 -
+                                          worldOffset.dy * currentScale,
+                                      0,
+                                      1,
+                                    )
+                                    ..scaleByDouble(
+                                        currentScale, currentScale, 1, 1);
+                            },
+                          ),
+                        ),
+
+                      // Fixed Connection Feedback Overlay (Outside InteractiveViewer)
+                      if (connectingNodeId != null)
+                        Positioned(
+                          top: 24,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Material(
+                              elevation: 8,
+                              borderRadius: BorderRadius.circular(24),
+                              color: Colors.blue.shade700,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 24, vertical: 12),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.8))),
+                                    const SizedBox(width: 12),
+                                    const Text(
+                                      'Connection Mode: Click a target Input Port to finish',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    IconButton(
+                                      icon: const Icon(Icons.close,
+                                          color: Colors.white, size: 18),
+                                      onPressed: () => ref
+                                          .read(workflowEditorProvider.notifier)
+                                          .cancelConnection(),
+                                      tooltip: 'Cancel Connection',
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                    )
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
+                );
+              },
+            ));
   }
 
   String? _findNodeAt(Offset position, List<WorkflowNode> nodes) {

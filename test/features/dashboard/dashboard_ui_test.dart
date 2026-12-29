@@ -20,10 +20,7 @@ void main() {
       // Verify Header
       expect(
           find.text('API Dashboard Summary - Global Payments'), findsOneWidget);
-      expect(
-          find.text(
-              'Real-time overview of your API orchestration health and performance.'),
-          findsOneWidget);
+      expect(find.text('Sample data'), findsOneWidget);
 
       // Verify StatCards exist
       expect(find.byType(StatCard), findsNWidgets(4));

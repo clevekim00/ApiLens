@@ -118,8 +118,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Workspace'), findsOneWidget);
+    expect(find.byKey(const Key('filter_requests')), findsOneWidget);
     expect(find.text('Explorer'), findsOneWidget);
-    expect(find.textContaining(RegExp('History|히스토리')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^(HISTORY|History|히스토리)$')),
+        findsOneWidget);
   });
 }

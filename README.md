@@ -9,6 +9,12 @@
 
 ---
 
+## From a request to a workflow
+
+ApiLens opens in **Requests**. Dashboard and Load Hub initially display sample data.
+
+Keep separate responses in HTTP tabs, drag saved requests to the canvas and bind JSON fields to the next Bearer token. [Shortcuts and walkthrough](USER_GUIDE_EN.md)
+
 ## 🎯 Project Purpose
 
 In modern software development, developers often juggle multiple disconnected tools: Postman for REST, custom scripts for automation, and specialized clients for WebSocket or GraphQL. **ApiLens** was created to unify these into a single, cohesive experience.
@@ -58,7 +64,7 @@ ApiLens uses **Workgroups** to keep your projects isolated.
 
 ### 2. Build Your First Request
 - Select a protocol (REST/WS/GQL) from the top tabs.
-- Enter your URL and parameters. ApiLens supports **Template Variables** `{{ variable_name }}` that resolve dynamically.
+- Enter your URL and parameters. ApiLens supports **Template Variables** `{{variable_name}}` that resolve dynamically.
 - Click **Send** to see the formatted response, headers, and execution timing.
 
 ### 3. Design a Visual Workflow

@@ -1,5 +1,25 @@
 # ApiLens User Guide
 
+## From a request to a workflow
+
+ApiLens opens in **Requests**. Dashboard and Load Hub initially display sample data.
+
+1. Enter a URL and send. Each HTTP tab keeps its own draft and response. Editing a sent request or switching environments marks the previous result as stale.
+2. Save with a name and workgroup. **Save As** creates a separate request. A dot marks unsaved changes. Closing a modified tab asks for confirmation. Save before quitting.
+3. Drag a saved request to the workflow canvas or choose **⋯ → Add to workflow**. Nodes are independent copies. Basic auth and Protobuf conversion are excluded.
+4. Use the connector beside a scalar JSON field such as `accessToken`. Name the variable and choose a saved target to set `Authorization: Bearer {{vars.accessToken}}`. Each run reads a fresh value from the successful response. Missing fields, objects and arrays fail extraction.
+
+Hold **⌘** on macOS or **Ctrl** on Windows and Linux.
+
+| Key | Action |
+| --- | --- |
+| N / W | New HTTP tab / close tab |
+| L / Enter | Focus URL / send |
+| S / Shift+S | Save / save as |
+| K / F | Find requests, workflows and commands / search the response body |
+
+Drag the explorer and response dividers to resize. History opens a copy in a new tab. Opening Protobuf leaves decoding unchanged. Use `{{env.api}}` for the active environment and `{{node.<id>.response.body.users[0].id}}` for earlier output. Check copied headers and bodies for credentials before sharing.
+
 ## 1. Importing API Specifications
 - **Swagger URL**: Paste a Swagger UI address, and ApiLens will auto-discover the specification.
 - **Local Files**: Upload `JSON` or `YAML` OpenAPI files directly.
@@ -8,7 +28,7 @@
 ## 2. Workflow Editor
 - **Nodes**: Start, API Request, Condition, and End nodes.
 - **Connections**: Drag lines between ports to define the execution flow.
-- **Variables**: Use `$.responses.nodeId.body.path` to pass data between requests.
+- **Variables**: Use `{{node.<id>.response.body.path}}` to pass data between requests.
 
 ## 3. Load Hub
 - **Distributed Performance Tests**: Split one Workflow across multiple remote agents.

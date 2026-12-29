@@ -2,11 +2,31 @@
 
 This guide explains the interface and how to build, configure, and execute automated workflows in **ApiLens**.
 
+## From a request to a workflow
+
+ApiLens opens in **Requests**. Dashboard and Load Hub initially display sample data.
+
+1. Enter a URL and send. Each HTTP tab keeps its own draft and response. Editing a sent request or switching environments marks the previous result as stale.
+2. Save with a name and workgroup. **Save As** creates a separate request. A dot marks unsaved changes. Closing a modified tab asks for confirmation. Save before quitting.
+3. Drag a saved request to the workflow canvas or choose **⋯ → Add to workflow**. Nodes are independent copies. Basic auth and Protobuf conversion are excluded.
+4. Use the connector beside a scalar JSON field such as `accessToken`. Name the variable and choose a saved target to set `Authorization: Bearer {{vars.accessToken}}`. Each run reads a fresh value from the successful response. Missing fields, objects and arrays fail extraction.
+
+Hold **⌘** on macOS or **Ctrl** on Windows and Linux.
+
+| Key | Action |
+| --- | --- |
+| N / W | New HTTP tab / close tab |
+| L / Enter | Focus URL / send |
+| S / Shift+S | Save / save as |
+| K / F | Find requests, workflows and commands / search the response body |
+
+Drag the explorer and response dividers to resize. History opens a copy in a new tab. Opening Protobuf leaves decoding unchanged. Use `{{env.api}}` for the active environment and `{{node.<id>.response.body.users[0].id}}` for earlier output. Check copied headers and bodies for credentials before sharing.
+
 ## Quick Tour
 
 The primary interface consists of five main areas:
 
-1.  **Dashboard (Home)**: The central command center showing real-time API health, performance metrics, and traffic trends.
+1. **Dashboard** displays sample metrics.
 2.  **Navigation (Top Bar)**: Quick switching between Dashboard, Requests, Workflows, and Import.
 3.  **Explorer (Left Sidebar)**: Organize and manage your requests by workgroups and folders.
 4.  **Canvas (Center)**: The infinite workspace where you design your flow.
@@ -69,7 +89,7 @@ Use the **Condition** node to branch logic (True/False):
 
 1.  Add a Condition node.
 2.  Set the **Expression** in the Inspector.
-    *   Example: `{{node.http_1.response.status}} == 200`
+    *   Example: `{{node.http_1.response.statusCode}} == 200`
 3.  Connect the **True** port to the success path.
 4.  Connect the **False** port to the error handling path.
 

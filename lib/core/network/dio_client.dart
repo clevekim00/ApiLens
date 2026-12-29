@@ -1,3 +1,4 @@
+import 'http_compression.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -16,6 +17,8 @@ class DioClient {
             true, // Accept all status codes (4xx/5xx are valid responses)
       ),
     );
+
+    configureHttpCompression(_dio);
 
     _dio.interceptors.add(
       InterceptorsWrapper(

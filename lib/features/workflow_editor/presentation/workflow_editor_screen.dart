@@ -47,7 +47,8 @@ class _WorkflowEditorScreenState extends ConsumerState<WorkflowEditorScreen> {
           const SnackBar(content: Text('Workflow not found')),
         );
       }
-    } else {
+    } else if (!controller.snapshot.isDirty &&
+        controller.snapshot.lastSavedAt == null) {
       final activeGroupId = ref.read(activeWorkgroupIdProvider);
       controller.initNewWithGroup(activeGroupId);
     }
@@ -58,6 +59,8 @@ class _WorkflowEditorScreenState extends ConsumerState<WorkflowEditorScreen> {
     // Determine canvas background based on theme brightness
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final showInspector = ref.watch(
+        workflowEditorProvider.select((s) => s.selectedNodeIds.isNotEmpty));
     final canvasColor = isDark ? AppColorsDark.muted : AppColorsLight.muted;
 
     return Scaffold(
@@ -146,11 +149,13 @@ class _WorkflowEditorScreenState extends ConsumerState<WorkflowEditorScreen> {
                               ],
                             ),
                           ),
-                          const SizedBox(width: AppTokens.s3),
-                          const SizedBox(
-                            width: 300,
-                            child: _WorkflowPanel(child: InspectorPanel()),
-                          ),
+                          if (showInspector)
+                            const SizedBox(width: AppTokens.s3),
+                          if (showInspector)
+                            const SizedBox(
+                              width: 300,
+                              child: _WorkflowPanel(child: InspectorPanel()),
+                            ),
                         ],
                       ),
                     ),

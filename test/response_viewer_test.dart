@@ -41,20 +41,22 @@ void main() {
     );
 
     expect(find.text('200 OK'), findsOneWidget);
-    expect(find.text('Search ready'), findsOneWidget);
+    expect(find.byTooltip('Search body'), findsOneWidget);
     expect(find.byTooltip(r'Copy path $.message'), findsOneWidget);
     expect(find.byTooltip(r'Copy path $.user.id'), findsOneWidget);
 
-    await tester.tap(find.text('Collapse all'));
+    await tester.tap(find.byTooltip('Collapse all'));
     await tester.pump();
 
     expect(find.byTooltip(r'Copy path $.user.id'), findsNothing);
 
-    await tester.tap(find.text('Expand all'));
+    await tester.tap(find.byTooltip('Expand all'));
     await tester.pump();
 
     expect(find.byTooltip(r'Copy path $.user.id'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Search body'));
+    await tester.pump();
     await tester.enterText(
         find.widgetWithText(TextField, 'Search body'), 'alpha');
     await tester.pump();

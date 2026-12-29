@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/ui/tokens/app_tokens.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/traffic_chart.dart';
@@ -43,7 +44,9 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Real-time overview of your API orchestration health and performance.',
+          Localizations.of<AppLocalizations>(context, AppLocalizations)
+                  ?.translate('demo') ??
+              'Sample data',
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: const Color(0xFF958EA0)),
         ),

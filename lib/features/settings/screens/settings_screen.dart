@@ -1,3 +1,4 @@
+import '../../protobuf/presentation/proto_engine_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:apilens/core/settings/settings_repository.dart';
@@ -22,6 +23,8 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(l10n.translate('settings'))),
       body: ListView(
         children: [
+          const ProtoEngineSettings(),
+          const Divider(),
           ListTile(
             title: Text(l10n.translate('theme')),
             subtitle: Text(themeMode.name.toUpperCase()),

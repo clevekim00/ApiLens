@@ -10,8 +10,14 @@
 
 ApiLens is a desktop/web-based API tool that connects REST, WebSocket, and GraphQL into a single workflow.
 
+## From a request to a workflow
+
+ApiLens opens in **Requests**. Dashboard and Load Hub initially display sample data.
+
+Keep separate responses in HTTP tabs, drag saved requests to the canvas and bind JSON fields to the next Bearer token. [Shortcuts and walkthrough](USER_GUIDE_EN.md)
+
 ## Key Features
-- **Main Dashboard**: Monitor API health, performance metrics, and traffic trends in real-time.
+- **Main Dashboard**: Explore sample API metrics.
 - **Multi-Client**: Support for REST / WebSocket / GraphQL Clients.
 - **Workflow Editor**: Connect complex API scenarios with nodes and automate them.
 - **Load Hub**: Run workflow-based performance tests across remote agents, monitor live metrics, and export reports.
@@ -22,7 +28,7 @@ ApiLens is a desktop/web-based API tool that connects REST, WebSocket, and Graph
 - **Theme**: Premium Light / Dark themes.
 
 ## Quick Start
-1. **Launch ApiLens**: Open the application to see the **Main Dashboard**.
+1. **Launch ApiLens**: Start in **Requests**.
 2. **Create Workgroup**: Click the `+` button in the sidebar to create a new group.
 3. **Import OpenAPI**: Right-click group -> `Import Swagger` to load specifications.
 4. **Run Request**: Select a request from the list and click `Send`.

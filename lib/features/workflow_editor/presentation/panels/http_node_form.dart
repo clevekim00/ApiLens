@@ -93,6 +93,14 @@ class _HttpNodeFormState extends ConsumerState<HttpNodeForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final data = ref
+        .watch(workflowEditorProvider)
+        .nodes
+        .where((n) => n.id == widget.nodeId)
+        .firstOrNull
+        ?.data;
+    final query = data?['query'] as List? ?? const [];
+    final extracts = data?['extracts'] as Map? ?? const {};
     final inputDecoration = InputDecoration(
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppTokens.radiusMd),
@@ -143,7 +151,17 @@ class _HttpNodeFormState extends ConsumerState<HttpNodeForm> {
                     initialValue: _method,
                     isExpanded: true,
                     icon: const Icon(Icons.arrow_drop_down, size: 16),
-                    items: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH']
+                    items: <String>{
+                      'GET',
+                      'POST',
+                      'PUT',
+                      'DELETE',
+                      'PATCH',
+                      'HEAD',
+                      'OPTIONS',
+                      _method
+                    }
+                        .toList()
                         .map((m) => DropdownMenuItem(
                               value: m,
                               child: Text(
@@ -192,8 +210,13 @@ class _HttpNodeFormState extends ConsumerState<HttpNodeForm> {
         ),
         const SizedBox(height: AppTokens.s4),
 
-        // Tabs for Headers / Body
-        Expanded(
+        for (final pair in query)
+          SelectableText("Query · ${pair['key']} = ${pair['value']}"),
+        for (final pair in extracts.entries)
+          SelectableText('${pair.value} → {{vars.${pair.key}}}'),
+        // The inspector scrolls vertically. TabBarView requires a finite height.
+        SizedBox(
+          height: 360,
           child: DefaultTabController(
             length: 2,
             child: Column(

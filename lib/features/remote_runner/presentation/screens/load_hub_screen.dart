@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/l10n/app_localizations.dart';
 
 import '../../../../core/ui/tokens/app_tokens.dart';
 import '../../domain/models/agent_upgrade.dart';
@@ -18,6 +19,7 @@ import '../widgets/metrics_overview.dart';
 import '../widgets/run_monitor_panel.dart';
 
 class LoadHubScreen extends StatefulWidget {
+  final bool isSample;
   final List<RemoteMachine> machines;
   final List<RemoteAgent> agents;
   final List<RemoteRunPlan> runs;
@@ -26,6 +28,7 @@ class LoadHubScreen extends StatefulWidget {
 
   const LoadHubScreen({
     super.key,
+    this.isSample = false,
     this.machines = const [],
     this.agents = const [],
     this.runs = const [],
@@ -36,6 +39,7 @@ class LoadHubScreen extends StatefulWidget {
   factory LoadHubScreen.sample({Key? key}) {
     final now = DateTime.now();
     return LoadHubScreen(
+      isSample: true,
       key: key,
       machines: [
         RemoteMachine(
@@ -182,6 +186,10 @@ class _LoadHubScreenState extends State<LoadHubScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.isSample)
+              Text(Localizations.of<AppLocalizations>(context, AppLocalizations)
+                      ?.translate('demo') ??
+                  'Sample data'),
             _Header(
               machineCount: widget.machines.length,
               agentCount: widget.agents.length,

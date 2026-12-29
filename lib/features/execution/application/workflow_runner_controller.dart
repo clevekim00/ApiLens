@@ -56,7 +56,8 @@ class WorkflowRunnerController extends StateNotifier<WorkflowRunnerState> {
     state = const WorkflowRunnerState();
   }
 
-  Future<void> run(List<WorkflowNode> nodes, List<WorkflowEdge> edges) async {
+  Future<void> run(List<WorkflowNode> nodes, List<WorkflowEdge> edges,
+      {Map<String, String> environment = const {}}) async {
     if (state.isRunning) return;
 
     clear();
@@ -72,7 +73,8 @@ class WorkflowRunnerController extends StateNotifier<WorkflowRunnerState> {
           }
         });
 
-    await for (final event in engine.runWorkflow(nodes, edges)) {
+    await for (final event
+        in engine.runWorkflow(nodes, edges, environment: environment)) {
       if (event is NodeExecutionEvent) {
         final result = event.result;
         final newResults = Map<String, NodeRunResult>.from(state.results);

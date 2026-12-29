@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../core/services/navigation_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -235,18 +236,25 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
           (e) => e.name == authData['type'],
           orElse: () => AuthType.none);
 
-      final model = RequestModel(
-        id: const Uuid().v4(), // temporary
-        method: item.method,
-        url: item.url,
-        headers: headersList,
-        params: paramsList,
-        body: item.body,
-        authType: authType,
-        authData: Map<String, String>.from(authData['data']),
-      );
+      final model = authData['requestSnapshot'] is Map
+          ? RequestModel.fromJson(
+              Map<String, dynamic>.from(authData['requestSnapshot']))
+          : RequestModel(
+              id: const Uuid().v4(), // temporary
+              method: item.method,
+              url: item.url,
+              headers: headersList,
+              params: paramsList,
+              body: item.body,
+              authType: authType,
+              authData: Map<String, String>.from(authData['data']),
+            );
 
-      ref.read(requestNotifierProvider.notifier).restoreRequest(model);
+      ref
+          .read(requestNotifierProvider.notifier)
+          .open(model.copyWith(id: const Uuid().v4()), unsaved: true);
+      ref.read(clientProtocolProvider.notifier).state = ClientProtocol.http;
+      ref.read(navigationProvider.notifier).setIndex(1);
 
       widget.onClose?.call(); // Close drawer mode after restore.
       ScaffoldMessenger.of(context)

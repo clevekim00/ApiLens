@@ -276,6 +276,7 @@ class _CodeEditor extends StatelessWidget {
 
   String _hintFor(RequestBodyType bodyType) {
     switch (bodyType) {
+      case RequestBodyType.protobuf:
       case RequestBodyType.json:
         return '{\n  "hello": "world"\n}';
       case RequestBodyType.form:

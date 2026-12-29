@@ -1,3 +1,5 @@
+import '../../workflow_editor/application/request_bridge.dart';
+import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -8,6 +10,8 @@ import '../../../core/network/models/response_model.dart';
 import '../../../core/ui/tokens/app_tokens.dart';
 import '../../response/providers/response_provider.dart';
 import 'response_compare_dialog.dart';
+
+final bodySearchProvider = StateProvider.autoDispose<bool>((ref) => false);
 
 class ResponseViewer extends ConsumerWidget {
   final ResponseModel? response;
@@ -46,9 +50,32 @@ class _ResponseContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _ResponseSummaryBar(response: response),
+        if (response.error != null ||
+            response.decodeError != null ||
+            response.warnings.isNotEmpty)
+          Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                  [
+                    if (response.error != null) response.error!,
+                    if (response.decodeError != null) response.decodeError!,
+                    if (response.warnings.isNotEmpty)
+                      'JSON에 표시되지 않는 필드가 있습니다. Raw에서 확인하세요.',
+                  ].join('\n'),
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.error))),
+        if (response.messageType != null)
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                  '${response.messageType} · ${response.decodeError == null ? "디코딩 완료" : "디코딩 실패"}')),
         Expanded(
           child: DefaultTabController(
-            length: 4,
+            length: response.rawBodyBytes != null ? 3 : 2,
+            initialIndex:
+                response.decodeError != null && response.rawBodyBytes != null
+                    ? 1
+                    : 0,
             child: Column(
               children: [
                 DecoratedBox(
@@ -65,10 +92,11 @@ class _ResponseContent extends StatelessWidget {
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
                     tabs: [
-                      const Tab(text: 'Body'),
+                      Tab(
+                          text:
+                              response.protobufResponse ? 'JSON / 결과' : 'Body'),
+                      if (response.rawBodyBytes != null) const Tab(text: 'Raw'),
                       Tab(text: 'Headers (${response.headers.length})'),
-                      const Tab(text: 'Cookies'),
-                      const Tab(text: 'Timeline'),
                     ],
                   ),
                 ),
@@ -76,9 +104,11 @@ class _ResponseContent extends StatelessWidget {
                   child: TabBarView(
                     children: [
                       _ResponseBodyTab(response: response),
+                      if (response.rawBodyBytes != null)
+                        _RawBytesTab(
+                            bytes: response.rawBodyBytes!,
+                            truncated: response.truncated),
                       _ResponseHeadersTab(response: response),
-                      const Center(child: Text('Cookies not supported yet')),
-                      const Center(child: Text('Timeline not supported yet')),
                     ],
                   ),
                 ),
@@ -102,95 +132,36 @@ class _ResponseSummaryBar extends StatelessWidget {
     final statusColor = _statusColor(response);
 
     return Container(
-      padding: const EdgeInsets.all(AppTokens.s3),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          statusColor.withValues(alpha: 0.08),
-          theme.colorScheme.surface,
-        ),
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Wrap(
-        spacing: AppTokens.s2,
-        runSpacing: AppTokens.s2,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          TweenAnimationBuilder<double>(
-            duration: const Duration(milliseconds: 1500),
-            tween: Tween(begin: 0.0, end: 1.0),
-            builder: (context, value, child) {
-              final isError = response.statusCode >= 400;
-              final pulse = isError ? (0.4 + (value * 0.6)) : 1.0;
-
-              return Container(
-                height: 28,
-                padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.14 * pulse),
-                  border: Border.all(
-                      color: statusColor.withValues(alpha: 0.55 * pulse)),
-                  borderRadius: BorderRadius.circular(999),
-                  boxShadow: [
-                    BoxShadow(
-                      color: statusColor.withValues(alpha: 0.2 * pulse),
-                      blurRadius: 8 * pulse,
-                      spreadRadius: 1 * pulse,
-                    ),
-                    if (isError)
-                      BoxShadow(
-                        color: statusColor.withValues(alpha: 0.1 * value),
-                        blurRadius: 16 * value,
-                        spreadRadius: 4 * value,
-                      ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '${response.statusCode} ${response.statusMessage}',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: statusColor,
-                    fontWeight: FontWeight.w800,
-                    shadows: [
-                      Shadow(
-                        color: statusColor.withValues(alpha: 0.5),
-                        blurRadius: 4,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-            onEnd: () {
-              // This causes the pulse to rebuild
-            },
-          ),
-          _ResponseMetricChip(
-            icon: Icons.timer_outlined,
-            label: '${response.durationMs} ms',
-          ),
-          _ResponseMetricChip(
-            icon: Icons.data_object_outlined,
-            label: _formatSize(response.sizeBytes),
-          ),
-          _ResponseMetricChip(
-            icon: Icons.notes_outlined,
-            label: '${response.headers.length} headers',
-          ),
-          if (response.jsonBody != null)
-            TextButton.icon(
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (_) =>
-                      ResponseCompareDialog(currentJson: response.jsonBody),
-                );
-              },
-              icon: const Icon(Icons.difference, size: 16),
-              label: const Text('Compare'),
-            ),
-        ],
-      ),
-    );
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        color: statusColor.withValues(alpha: .06),
+        child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              Text('${response.statusCode} ${response.statusMessage}',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: theme.brightness == Brightness.dark
+                          ? statusColor
+                          : response.isSuccess
+                              ? const Color(0xff166534)
+                              : const Color(0xff9a3412))),
+              const SizedBox(width: 10),
+              _ResponseMetricChip(
+                  icon: Icons.timer_outlined,
+                  label: '${response.durationMs} ms'),
+              _ResponseMetricChip(
+                  icon: Icons.data_object_outlined,
+                  label: _formatSize(response.sizeBytes)),
+              if (response.jsonBody != null)
+                IconButton(
+                    tooltip: 'Compare',
+                    icon: const Icon(Icons.difference_outlined, size: 18),
+                    onPressed: () => showDialog(
+                        context: context,
+                        builder: (_) => ResponseCompareDialog(
+                            currentJson: response.jsonBody)))
+            ])));
   }
 
   static Color _statusColor(ResponseModel response) {
@@ -251,16 +222,16 @@ class _ResponseMetricChip extends StatelessWidget {
   }
 }
 
-class _ResponseBodyTab extends StatefulWidget {
+class _ResponseBodyTab extends ConsumerStatefulWidget {
   final ResponseModel response;
 
   const _ResponseBodyTab({required this.response});
 
   @override
-  State<_ResponseBodyTab> createState() => _ResponseBodyTabState();
+  ConsumerState<_ResponseBodyTab> createState() => _ResponseBodyTabState();
 }
 
-class _ResponseBodyTabState extends State<_ResponseBodyTab> {
+class _ResponseBodyTabState extends ConsumerState<_ResponseBodyTab> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
@@ -285,16 +256,42 @@ class _ResponseBodyTabState extends State<_ResponseBodyTab> {
 
     return Column(
       children: [
-        _BodyToolBar(
-          controller: _searchController,
-          matchCount: matchCount,
-          onChanged: (value) => setState(() => _query = value),
-          onClear: () {
-            _searchController.clear();
-            setState(() => _query = '');
-          },
-          onCopy: () => _copyToClipboard(context, bodyText, 'Response body'),
-        ),
+        SizedBox(
+            height: 42,
+            child: Row(children: [
+              if (ref.watch(bodySearchProvider)) ...[
+                Expanded(
+                    child: TextField(
+                        controller: _searchController,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                            hintText: 'Search body',
+                            isDense: true,
+                            contentPadding: EdgeInsets.all(8)),
+                        onChanged: (v) => setState(() => _query = v))),
+                if (_query.trim().isNotEmpty) Text('$matchCount matches'),
+                IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _query = '');
+                      ref.read(bodySearchProvider.notifier).state = false;
+                    })
+              ] else ...[
+                const Spacer(),
+                IconButton(
+                    tooltip: 'Search body',
+                    onPressed: () =>
+                        ref.read(bodySearchProvider.notifier).state = true,
+                    icon: const Icon(Icons.search, size: 18)),
+              ],
+              IconButton(
+                  tooltip: 'Copy body',
+                  onPressed: () =>
+                      _copyToClipboard(context, bodyText, 'Response body'),
+                  icon: const Icon(Icons.copy, size: 17))
+            ])),
         Expanded(
           child: _query.trim().isNotEmpty
               ? _SearchableBodyView(body: bodyText, query: _query)
@@ -348,7 +345,7 @@ class _JsonBodyViewState extends State<_JsonBodyView> {
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppTokens.s3,
-              vertical: AppTokens.s2,
+              vertical: 0,
             ),
             decoration: BoxDecoration(
               color: theme.colorScheme.surface.withValues(alpha: 0.72),
@@ -361,13 +358,13 @@ class _JsonBodyViewState extends State<_JsonBodyView> {
                   label: '${rows.length} nodes',
                 ),
                 const Spacer(),
-                TextButton.icon(
+                IconButton(
                   onPressed: () => setState(_collapsedPaths.clear),
                   icon: const Icon(Icons.unfold_more, size: 16),
-                  label: const Text('Expand all'),
+                  tooltip: 'Expand all',
                 ),
                 const SizedBox(width: AppTokens.s1),
-                TextButton.icon(
+                IconButton(
                   onPressed: () {
                     setState(() {
                       _collapsedPaths
@@ -379,7 +376,7 @@ class _JsonBodyViewState extends State<_JsonBodyView> {
                     });
                   },
                   icon: const Icon(Icons.unfold_less, size: 16),
-                  label: const Text('Collapse all'),
+                  tooltip: 'Collapse all',
                 ),
               ],
             ),
@@ -509,7 +506,7 @@ class _JsonTreeRowData {
   });
 }
 
-class _JsonTreeRow extends StatelessWidget {
+class _JsonTreeRow extends ConsumerWidget {
   final _JsonTreeRowData row;
   final VoidCallback? onToggle;
   final VoidCallback onCopyPath;
@@ -521,7 +518,8 @@ class _JsonTreeRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final run = ref.watch(currentRunProvider);
     final theme = Theme.of(context);
     final valueKind = _jsonKind(row.value);
 
@@ -531,7 +529,7 @@ class _JsonTreeRow extends StatelessWidget {
         onTap: onToggle,
         borderRadius: BorderRadius.circular(AppTokens.radiusSm),
         child: Padding(
-          padding: EdgeInsets.only(left: row.depth * 14.0),
+          padding: EdgeInsets.only(left: row.depth.clamp(0, 4) * 12.0),
           child: Container(
             constraints: const BoxConstraints(minHeight: 32),
             padding: const EdgeInsets.symmetric(horizontal: AppTokens.s1),
@@ -562,8 +560,8 @@ class _JsonTreeRow extends StatelessWidget {
                         ),
                 ),
                 const SizedBox(width: AppTokens.s1),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 180),
+                Flexible(
+                  flex: 2,
                   child: SelectableText(
                     row.label,
                     maxLines: 1,
@@ -588,6 +586,22 @@ class _JsonTreeRow extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (!row.isExpandable &&
+                    row.value != null &&
+                    run != null &&
+                    identical(
+                        run.result.valueOrNull,
+                        context
+                            .findAncestorWidgetOfExactType<_ResponseContent>()
+                            ?.response) &&
+                    canCopy(run.request) &&
+                    RegExp(r'^\$(?:\.[\w-]+|\[\d+\])+$').hasMatch(row.path))
+                  IconButton(
+                      tooltip: 'Extract ${row.path}',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.account_tree_outlined, size: 16),
+                      onPressed: () =>
+                          extractField(context, ref, row.path, row.label)),
                 IconButton(
                   onPressed: onCopyPath,
                   visualDensity: VisualDensity.compact,
@@ -626,93 +640,6 @@ class _JsonKindBadge extends StatelessWidget {
           color: theme.colorScheme.onSurface.withValues(alpha: 0.62),
           fontWeight: FontWeight.w800,
         ),
-      ),
-    );
-  }
-}
-
-class _BodyToolBar extends StatelessWidget {
-  final TextEditingController controller;
-  final int matchCount;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
-  final VoidCallback onCopy;
-
-  const _BodyToolBar({
-    required this.controller,
-    required this.matchCount,
-    required this.onChanged,
-    required this.onClear,
-    required this.onCopy,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasQuery = controller.text.trim().isNotEmpty;
-
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.s2),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 560;
-          final searchField = TextField(
-            controller: controller,
-            onChanged: onChanged,
-            decoration: InputDecoration(
-              hintText: 'Search body',
-              prefixIcon: const Icon(Icons.search, size: 18),
-              suffixIcon: hasQuery
-                  ? IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.close, size: 16),
-                      onPressed: onClear,
-                    )
-                  : null,
-              isDense: true,
-            ),
-          );
-          final metric = _TinyMetric(
-            icon: Icons.manage_search,
-            label: hasQuery ? '$matchCount matches' : 'Search ready',
-          );
-          final copyButton = TextButton.icon(
-            onPressed: onCopy,
-            icon: const Icon(Icons.copy_all_outlined, size: 16),
-            label: const Text('Copy body'),
-          );
-
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                searchField,
-                const SizedBox(height: AppTokens.s2),
-                Row(
-                  children: [
-                    metric,
-                    const Spacer(),
-                    copyButton,
-                  ],
-                ),
-              ],
-            );
-          }
-
-          return Row(
-            children: [
-              SizedBox(width: 260, child: searchField),
-              const SizedBox(width: AppTokens.s2),
-              metric,
-              const Spacer(),
-              copyButton,
-            ],
-          );
-        },
       ),
     );
   }
@@ -1248,8 +1175,16 @@ String _jsonPreview(dynamic value) {
 
 Color _valueColor(BuildContext context, dynamic value) {
   final theme = Theme.of(context);
-  if (value is String) return Colors.green;
-  if (value is num) return Colors.orange;
+  if (value is String) {
+    return theme.brightness == Brightness.dark
+        ? Colors.greenAccent
+        : const Color(0xff166534);
+  }
+  if (value is num) {
+    return theme.brightness == Brightness.dark
+        ? Colors.orangeAccent
+        : const Color(0xff92400e);
+  }
   if (value is bool) return Colors.purpleAccent;
   if (value == null) return theme.colorScheme.onSurface.withValues(alpha: 0.48);
   return theme.colorScheme.onSurface.withValues(alpha: 0.78);
@@ -1326,4 +1261,58 @@ Future<void> _copyToClipboard(
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text('$label copied to clipboard')),
   );
+}
+
+class _RawBytesTab extends StatefulWidget {
+  final Uint8List bytes;
+  final bool truncated;
+  const _RawBytesTab({required this.bytes, required this.truncated});
+  @override
+  State<_RawBytesTab> createState() => _RawBytesTabState();
+}
+
+class _RawBytesTabState extends State<_RawBytesTab> {
+  bool hex = false;
+  @override
+  Widget build(BuildContext context) {
+    // Limit presentation work; copy/save still uses all received bytes.
+    final preview = widget.bytes.take(32768).toList();
+    String format(List<int> bytes) => hex
+        ? bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')
+        : base64Encode(bytes);
+    return Column(children: [
+      Wrap(spacing: 8, children: [
+        ChoiceChip(
+            label: const Text('Base64'),
+            selected: !hex,
+            onSelected: (_) => setState(() => hex = false)),
+        ChoiceChip(
+            label: const Text('Hex'),
+            selected: hex,
+            onSelected: (_) => setState(() => hex = true)),
+        TextButton(
+            onPressed: () =>
+                Clipboard.setData(ClipboardData(text: format(widget.bytes))),
+            child: const Text('원본 복사')),
+        TextButton(
+            onPressed: widget.truncated
+                ? null
+                : () async {
+                    await FilePicker.platform.saveFile(
+                        dialogTitle: '원본 바이너리 저장',
+                        fileName: 'response.bin',
+                        bytes: widget.bytes);
+                  },
+            child: const Text('원본 바이너리 저장')),
+      ]),
+      if (widget.truncated) const Text('부분 수신된 응답입니다.'),
+      if (widget.bytes.length > 32768)
+        const Text('미리보기는 처음 32KiB만 표시합니다. 복사·저장은 전체 수신값을 사용합니다.'),
+      Expanded(
+          child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: SelectableText(format(preview),
+                  style: const TextStyle(fontFamily: 'monospace')))),
+    ]);
+  }
 }

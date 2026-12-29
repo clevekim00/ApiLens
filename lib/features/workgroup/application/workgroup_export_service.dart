@@ -1,3 +1,4 @@
+import '../../protobuf/application/proto_runtime.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -22,7 +23,8 @@ class WorkgroupExportService {
   WorkflowRepository get _workflowRepo => _ref.read(workflowRepositoryProvider);
 
   /// Export Workgroup and its contents to a JSON String
-  Future<String> exportWorkgroup(String groupId) async {
+  Future<String> exportWorkgroup(String groupId,
+      {bool includeDescriptors = false}) async {
     final group = await _workgroupRepo.getWorkgroup(groupId);
     if (group == null) throw Exception('Workgroup not found');
 
@@ -36,8 +38,14 @@ class WorkgroupExportService {
     final groupWorkflows =
         allWorkflows.where((w) => w.groupId == groupId).toList();
 
+    final runtime = _ref.read(protoRuntimeProvider);
+    await runtime.initialize();
     final data = {
-      'schemaVersion': 1,
+      'schemaVersion': 2,
+      'protobufSchemas': runtime.schemas
+          .where((s) => s.groupId == groupId)
+          .map((s) => s.toJson(includeDescriptor: includeDescriptors))
+          .toList(),
       'kind': 'apilens.workgroup.export',
       'exportedAt': DateTime.now().toIso8601String(),
       'app': {
@@ -83,6 +91,9 @@ class WorkgroupExportService {
       }
     }
 
+    if (!{1, 2}.contains(json['schemaVersion'] ?? 1)) {
+      throw const FormatException('Unsupported workgroup schemaVersion');
+    }
     final groupJson = json['workgroup'] as Map<String, dynamic>;
     final requestsJson = (json['requests'] as List?) ?? [];
     final workflowsJson = (json['workflows'] as List?) ?? [];
@@ -105,28 +116,26 @@ class WorkgroupExportService {
       isSystem: false,
     );
 
+    // Validate every schema, request and workflow before the first persistent write.
+    final parsedRequests = requestsJson
+        .map((r) => RequestModel.fromJson(Map<String, dynamic>.from(r)))
+        .toList();
+    final parsedWorkflows = workflowsJson
+        .map((w) => Workflow.fromJson(Map<String, dynamic>.from(w)))
+        .toList();
+    final runtime = _ref.read(protoRuntimeProvider);
+    final importedSchemas = await runtime.prepareImport(
+        (json['protobufSchemas'] as List?) ?? [], newGroupId);
+    await runtime.saveImported(importedSchemas);
     await _workgroupRepo.save(newGroup);
 
-    // Import Requests
-    for (var r in requestsJson) {
-      if (r is Map<String, dynamic>) {
-        final newReq = RequestModel.fromJson(r).copyWith(
-          id: const Uuid().v4(),
-          groupId: newGroupId, // Relink to new group
-        );
-        await _requestRepo.save(newReq);
-      }
+    for (final request in parsedRequests) {
+      await _requestRepo
+          .save(request.copyWith(id: const Uuid().v4(), groupId: newGroupId));
     }
-
-    // Import Workflows
-    for (var w in workflowsJson) {
-      if (w is Map<String, dynamic>) {
-        final newWorkflow = Workflow.fromJson(w).copyWith(
-          id: const Uuid().v4(),
-          groupId: newGroupId, // Relink to new group
-        );
-        await _workflowRepo.save(newWorkflow);
-      }
+    for (final workflow in parsedWorkflows) {
+      await _workflowRepo
+          .save(workflow.copyWith(id: const Uuid().v4(), groupId: newGroupId));
     }
   }
 }

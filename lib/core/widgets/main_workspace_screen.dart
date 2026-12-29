@@ -1,3 +1,7 @@
+import '../../features/request/providers/request_provider.dart';
+import '../../features/workflow_editor/presentation/widgets/workflow_actions.dart';
+import '../../features/workgroup/application/workgroup_controller.dart';
+import '../../features/workgroup/domain/models/workgroup_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
@@ -35,6 +39,55 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
   final GlobalKey _keyImport = GlobalKey();
   final GlobalKey _keyExplorerAdd = GlobalKey();
 
+  final _filter = TextEditingController();
+  bool _collapsed = false;
+  double _sidebarWidth = 264;
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
+
+  void _http() {
+    ref.read(clientProtocolProvider.notifier).state = ClientProtocol.http;
+    ref.read(requestNotifierProvider.notifier).resetForNewRequest();
+    ref.read(navigationProvider.notifier).setIndex(1);
+  }
+
+  Future<void> _create(String value) async {
+    final nav = ref.read(navigationProvider.notifier);
+    if (value == 'http') return _http();
+    if (value == 'workflow') {
+      nav.setIndex(2);
+      await WorkflowActions.handleNew(context, ref);
+    } else if (value == 'folder') {
+      var name = '';
+      final accepted = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+                  title: const Text('New folder'),
+                  content:
+                      TextField(autofocus: true, onChanged: (v) => name = v),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Create'))
+                  ]));
+      if (accepted == true && mounted && name.trim().isNotEmpty) {
+        await ref
+            .read(workgroupControllerProvider.notifier)
+            .createGroup(name.trim(), WorkgroupType.requestCollection);
+      }
+    } else {
+      ref.read(clientProtocolProvider.notifier).state =
+          ClientProtocol.values.byName(value);
+      nav.setIndex(1);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -54,7 +107,7 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
       description: 'Create a new standalone REST request',
       icon: Icons.add_link_rounded,
       shortcut: '⌘ N',
-      action: () => nav.setIndex(1),
+      action: _http,
       tags: ['rest', 'api', 'http'],
     ));
 
@@ -63,8 +116,7 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
       title: 'New Workflow',
       description: 'Create a new visual automation workflow',
       icon: Icons.account_tree_outlined,
-      shortcut: '⌘ W',
-      action: () => nav.setIndex(2),
+      action: () => _create('workflow'),
       tags: ['automation', 'flow', 'visual'],
     ));
 
@@ -73,7 +125,6 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
       title: 'Import OpenAPI / Swagger',
       description: 'Import API definitions from a file or URL',
       icon: Icons.import_export_rounded,
-      shortcut: '⌘ I',
       action: () => nav.setIndex(3),
       tags: ['swagger', 'postman', 'import'],
     ));
@@ -92,7 +143,6 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
       title: 'Settings',
       description: 'Configure appearance, language, and proxy',
       icon: Icons.settings_outlined,
-      shortcut: '⌘ ,',
       action: () => Navigator.push(
           context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
       tags: ['config', 'theme', 'ui'],
@@ -135,6 +185,10 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
 
     return CallbackShortcuts(
       bindings: {
+        if (currentIndex == 1) ...{
+          const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _http,
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true): _http,
+        },
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () {
           CommandPalette.show(context);
         },
@@ -146,7 +200,8 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
         backgroundColor: theme.scaffoldBackgroundColor,
         body: LayoutBuilder(
           builder: (context, constraints) {
-            final showPersistentSidebar = constraints.maxWidth >= 900;
+            final showPersistentSidebar =
+                constraints.maxWidth >= 900 && !_collapsed;
 
             return Column(
               children: [
@@ -163,12 +218,18 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (showPersistentSidebar) ...[
-                        _buildSidebar(theme),
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: theme.dividerColor,
-                        ),
+                        SizedBox(
+                            width: _sidebarWidth, child: _buildSidebar(theme)),
+                        MouseRegion(
+                            cursor: SystemMouseCursors.resizeColumn,
+                            child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onHorizontalDragUpdate: (d) => setState(() =>
+                                    _sidebarWidth = (_sidebarWidth + d.delta.dx)
+                                        .clamp(220, 370)),
+                                child: const SizedBox(
+                                    width: 6,
+                                    child: VerticalDivider(width: 1)))),
                       ],
                       Expanded(
                         child: IndexedStack(
@@ -191,7 +252,8 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
         ),
         drawer: LayoutBuilder(
           builder: (context, constraints) {
-            final showPersistentSidebar = constraints.maxWidth >= 900;
+            final showPersistentSidebar =
+                constraints.maxWidth >= 900 && !_collapsed;
             if (showPersistentSidebar) return const SizedBox.shrink();
             return Drawer(
               width: 280,
@@ -217,21 +279,19 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
       color: theme.colorScheme.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 860;
+          final compact = constraints.maxWidth < 960;
           final veryCompact = constraints.maxWidth < 520;
 
           final logo = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (showSidebarButton) ...[
-                IconButton(
+              IconButton(
                   key: const Key('btn_open_sidebar'),
-                  icon: const Icon(Icons.view_sidebar_outlined, size: 20),
-                  tooltip: 'Open Workspace Sidebar',
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-                const SizedBox(width: AppTokens.s1),
-              ],
+                  tooltip: l10n.translate('explorer'),
+                  icon: const Icon(Icons.view_sidebar_outlined, size: 19),
+                  onPressed: () => MediaQuery.sizeOf(context).width < 900
+                      ? Scaffold.of(context).openDrawer()
+                      : setState(() => _collapsed = !_collapsed)),
               Icon(Icons.lens, color: theme.colorScheme.primary, size: 20),
               const SizedBox(width: AppTokens.s2),
               if (!compact)
@@ -300,23 +360,12 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
                 const SizedBox(width: AppTokens.s2),
               ],
               IconButton(
-                key: const Key('menu_load_hub'),
-                icon: const Icon(Icons.hub_outlined, size: 20),
-                tooltip: 'Load Hub',
-                onPressed: () {
-                  ref.read(navigationProvider.notifier).setIndex(4);
-                },
-              ),
-              IconButton(
-                key: const Key('menu_workflow'),
-                icon: const Icon(Icons.account_tree_outlined, size: 20),
-                tooltip: 'Workflow Editor',
-                onPressed: () {
-                  ref.read(navigationProvider.notifier).setIndex(2);
-                },
-              ),
-              if (!veryCompact) ...[
+                  tooltip: '${l10n.translate("find_request")} (⌘K)',
+                  icon: const Icon(Icons.search, size: 20),
+                  onPressed: () => CommandPalette.show(context)),
+              if (!compact) ...[
                 IconButton(
+                  tooltip: l10n.translate('help'),
                   icon: const Icon(Icons.help_outline, size: 20),
                   onPressed: () {
                     Navigator.push(
@@ -326,6 +375,7 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
                   },
                 ),
                 IconButton(
+                  tooltip: l10n.translate('settings'),
                   icon: const Icon(Icons.settings_outlined, size: 20),
                   onPressed: () {
                     Navigator.push(
@@ -395,8 +445,10 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
       onTap: () => ref.read(navigationProvider.notifier).setIndex(index),
       borderRadius: BorderRadius.circular(AppTokens.radiusMd),
       child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s3, vertical: AppTokens.s2),
+        padding: EdgeInsets.symmetric(
+            horizontal:
+                MediaQuery.sizeOf(context).width < 990 ? 5 : AppTokens.s3,
+            vertical: AppTokens.s2),
         decoration: isSelected
             ? BoxDecoration(
                 color: theme.colorScheme.primary.withValues(alpha: 0.1),
@@ -409,6 +461,13 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
             : null,
         child: Text(
           label,
+          key: index == 1
+              ? const Key("menu_request")
+              : index == 2
+                  ? const Key("menu_workflow")
+                  : index == 4
+                      ? const Key("menu_load_hub")
+                      : null,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: color,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
@@ -421,7 +480,7 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
   Widget _buildSidebar(ThemeData theme) {
     final l10n = AppLocalizations.of(context);
     return SizedBox(
-      width: 280,
+      width: double.infinity,
       child: ColoredBox(
         color: theme.colorScheme.surface,
         child: Column(
@@ -432,16 +491,6 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Workspace',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color:
-                          theme.colorScheme.onSurface.withValues(alpha: 0.58),
-                      letterSpacing: 0.4,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.s2),
                   Row(
                     children: [
                       Icon(
@@ -456,13 +505,24 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
                             theme.textTheme.titleMedium?.copyWith(fontSize: 14),
                       ),
                       const Spacer(),
-                      IconButton(
-                        key: _keyExplorerAdd,
-                        icon: const Icon(Icons.add_box_outlined, size: 18),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () {},
-                      ),
+                      PopupMenuButton<String>(
+                          key: _keyExplorerAdd,
+                          tooltip: l10n.translate('new'),
+                          icon: const Icon(Icons.add_box_outlined, size: 18),
+                          onSelected: _create,
+                          itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                    value: 'http', child: Text('HTTP / REST')),
+                                PopupMenuItem(
+                                    value: 'webSocket',
+                                    child: Text('WebSocket')),
+                                PopupMenuItem(
+                                    value: 'graphQL', child: Text('GraphQL')),
+                                PopupMenuItem(
+                                    value: 'workflow', child: Text('Workflow')),
+                                PopupMenuItem(
+                                    value: 'folder', child: Text('Folder')),
+                              ]),
                     ],
                   ),
                 ],
@@ -471,10 +531,23 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
               child: SizedBox(
-                height: 32,
+                height: 38,
                 child: TextField(
+                  key: const Key('filter_requests'),
+                  controller: _filter,
+                  onChanged: (v) =>
+                      ref.read(explorerFilterProvider.notifier).state = v,
                   decoration: InputDecoration(
                     hintText: l10n.translate('filter_requests'),
+                    suffixIcon: ref.watch(explorerFilterProvider).isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close, size: 16),
+                            onPressed: () {
+                              _filter.clear();
+                              ref.read(explorerFilterProvider.notifier).state =
+                                  '';
+                            }),
                     prefixIcon: const Icon(Icons.filter_list, size: 16),
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     border: OutlineInputBorder(

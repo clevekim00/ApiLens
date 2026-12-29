@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import '../../workflow_editor/domain/models/workflow_node.dart';
 import '../../workflow_editor/domain/models/workflow_edge.dart';
@@ -52,14 +53,20 @@ class ExecutionEngine {
   }
 
   Map<String, dynamic> _buildContext(Map<String, NodeRunResult> results) {
-    final context = <String, dynamic>{'node': {}, 'env': {}};
+    final context = <String, dynamic>{'node': {}};
     for (final entry in results.entries) {
       final nodeId = entry.key;
       final result = entry.value;
+      dynamic body = result.responseBody;
+      if (body is String) {
+        try {
+          body = jsonDecode(body);
+        } on FormatException {/* Plain text. */}
+      }
       context['node'][nodeId] = {
         'status': result.statusCode,
         'response': {
-          'body': result.responseBody,
+          'body': body,
           'headers': result.responseHeaders,
           'statusCode': result.statusCode,
         },
@@ -136,7 +143,9 @@ class ExecutionEngine {
   }
 
   Stream<WorkflowExecutionEvent> runWorkflow(
-      List<WorkflowNode> nodes, List<WorkflowEdge> edges) async* {
+      List<WorkflowNode> nodes, List<WorkflowEdge> edges,
+      {Map<String, String> environment = const {}}) async* {
+    final variables = <String, dynamic>{};
     final startNode = nodes.firstWhere((n) => n.type == 'start',
         orElse: () => throw Exception('No Start Node found'));
 
@@ -157,7 +166,12 @@ class ExecutionEngine {
       visitedPath.add(currentNodeId);
 
       final node = nodes.firstWhere((n) => n.id == currentNodeId);
-      final context = _buildContext(results);
+      final context = {
+        ...environment,
+        'env': environment,
+        'vars': variables,
+        ..._buildContext(results)
+      };
 
       var result = NodeRunResult(
         nodeId: node.id,
@@ -181,15 +195,44 @@ class ExecutionEngine {
                       .contains(statusCode);
             },
             operation: () async {
-              final url = TemplateResolver.resolve(config.url, context);
-              onLog?.call('[${node.id}] Requesting: $url');
+              String resolve(String text) {
+                final value = TemplateResolver.resolve(text, context);
+                if (RegExp(r'\{\{(?:vars|node|env)\.').hasMatch(value)) {
+                  throw StateError('Unresolved workflow variable');
+                }
+                return value;
+              }
 
-              final response = await _dio.request(
-                url,
-                options:
-                    Options(method: config.method, headers: config.headers),
-                data: config.body,
-              );
+              final query = <String, dynamic>{};
+              for (final pair in (node.data['query'] as List? ?? const [])) {
+                final key = resolve(pair['key'] as String);
+                final value = resolve(pair['value'] as String);
+                final previous = query[key];
+                query[key] = previous == null
+                    ? value
+                    : [if (previous is List) ...previous else previous, value];
+              }
+              final response = await _dio.request(resolve(config.url),
+                  queryParameters: query,
+                  options: Options(
+                      method: config.method,
+                      headers: config.headers
+                          ?.map((k, v) => MapEntry(resolve(k), resolve(v)))),
+                  data: config.body == null ? null : resolve(config.body!));
+              if (node.data['extracts'] is Map &&
+                  (response.statusCode ?? 0) ~/ 100 == 2) {
+                dynamic body = response.data;
+                if (body is String) body = jsonDecode(body);
+                for (final entry in (node.data['extracts'] as Map).entries) {
+                  final value = TemplateResolver.valueAt(
+                      'body${(entry.value as String).substring(1)}',
+                      {'body': body});
+                  if (value == null || value is Map || value is List) {
+                    throw StateError('Missing scalar field ${entry.value}');
+                  }
+                  variables[entry.key as String] = value;
+                }
+              }
 
               final nextResult = result.copyWith(
                 status: NodeStatus.success,
@@ -416,7 +459,8 @@ class ExecutionEngine {
         } else {
           result = result.copyWith(
               status: NodeStatus.success, finishedAt: DateTime.now());
-          targetPort = 'output';
+          targetPort =
+              node.type == 'start' ? node.outputPortKeys.first : 'output';
         }
       } catch (e) {
         result = result.copyWith(

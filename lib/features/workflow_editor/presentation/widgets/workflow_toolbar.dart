@@ -144,7 +144,7 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
                   icon: Icons.science_outlined,
                   label: l10n.translate('samples'),
                   compact: compact,
-                  onPressed: () => _showSamplesDialog(context),
+                  onPressed: () => showSamplesDialog(context, ref),
                 ),
               if (!veryCompact) ...[
                 const SizedBox(width: AppTokens.s1),
@@ -178,7 +178,7 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
               _WorkflowOverflowMenu(
                 showSamples: veryCompact,
                 showPrimaryActions: veryCompact,
-                onSamples: () => _showSamplesDialog(context),
+                onSamples: () => showSamplesDialog(context, ref),
                 onNew: () => WorkflowActions.handleNew(context, ref),
                 onOpen: () => WorkflowActions.handleOpen(context, ref),
                 onSave: () =>
@@ -194,88 +194,91 @@ class _WorkflowToolbarState extends ConsumerState<WorkflowToolbar> {
       },
     );
   }
+}
 
-  Future<void> _showSamplesDialog(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final theme = Theme.of(dialogContext);
+Future<void> showSamplesDialog(BuildContext context, WidgetRef ref) {
+  final l10n = AppLocalizations.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final theme = Theme.of(dialogContext);
 
-        return AlertDialog(
-          title: Text(l10n.translate('samples')),
-          content: SizedBox(
-            width: 460,
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: SampleWorkflows.samples.length,
-              separatorBuilder: (_, __) => const SizedBox(height: AppTokens.s2),
-              itemBuilder: (context, index) {
-                final workflow = SampleWorkflows.samples[index];
+      return AlertDialog(
+        title: Text(l10n.translate('samples')),
+        content: SizedBox(
+          width: 460,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: SampleWorkflows.samples.length,
+            separatorBuilder: (_, __) => const SizedBox(height: AppTokens.s2),
+            itemBuilder: (context, index) {
+              final workflow = SampleWorkflows.samples[index];
 
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                    onTap: () {
-                      ref.read(workflowEditorProvider.notifier).loadWorkflow(
-                            workflow.id,
-                            workflow.name,
-                            workflow.nodes,
-                            workflow.edges,
-                            groupId: workflow.groupId,
-                          );
-                      Navigator.of(dialogContext).pop();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(AppTokens.s3),
-                      decoration: BoxDecoration(
-                        color:
-                            theme.colorScheme.primary.withValues(alpha: 0.035),
-                        border: Border.all(color: theme.dividerColor),
-                        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.schema_outlined,
-                            size: 18,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: AppTokens.s2),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  workflow.name,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                  onTap: () async {
+                    if (!await WorkflowActions.canReplace(dialogContext, ref) ||
+                        !dialogContext.mounted) {
+                      return;
+                    }
+                    ref.read(workflowEditorProvider.notifier).loadWorkflow(
+                          workflow.id,
+                          workflow.name,
+                          workflow.nodes,
+                          workflow.edges,
+                          groupId: workflow.groupId,
+                        );
+                    Navigator.of(dialogContext).pop();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(AppTokens.s3),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.035),
+                      border: Border.all(color: theme.dividerColor),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.schema_outlined,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: AppTokens.s2),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                workflow.name,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${workflow.nodes.length} nodes / ${workflow.edges.length} edges',
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.58),
-                                  ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${workflow.nodes.length} nodes / ${workflow.edges.length} edges',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.58),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
 }
 
 class _SaveStateBadge extends StatelessWidget {

@@ -27,6 +27,7 @@ dependencies:
   
   # UI/Utils
   google_fonts: ^6.1.0
+  crypto: ^3.0.3
   uuid: ^4.3.3
   flutter_json_view: # For optimized JSON viewing
   intl: ^0.20.2
