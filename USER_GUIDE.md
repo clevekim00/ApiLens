@@ -2,7 +2,9 @@
 
 ## From a request to a workflow
 
-ApiLens opens in **Requests**. Dashboard and Load Hub initially display sample data.
+ApiLens opens in **Requests**. **Dashboard** shows local HTTP history across workgroups for the last 24 hours by default. Switch to 1 hour or 7 days to compare. Load Hub opens with sample data.
+
+**[Feature guide and five captioned videos](docs/tutorials/en.md)** · [Watch the dashboard walkthrough](docs/tutorials/videos/dashboard-en.mp4)
 
 1. Enter a URL and send. Each HTTP tab keeps its own draft and response. Editing a sent request or switching environments marks the previous result as stale.
 2. Save with a name and workgroup. **Save As** creates a separate request. A dot marks unsaved changes. Closing a modified tab asks for confirmation. Save before quitting.

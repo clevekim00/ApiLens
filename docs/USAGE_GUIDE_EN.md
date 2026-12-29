@@ -4,7 +4,9 @@ This guide explains the interface and how to build, configure, and execute autom
 
 ## From a request to a workflow
 
-ApiLens opens in **Requests**. Dashboard and Load Hub initially display sample data.
+ApiLens opens in **Requests**. **Dashboard** shows local HTTP history across workgroups for the last 24 hours by default. Switch to 1 hour or 7 days to compare. Load Hub opens with sample data.
+
+**[Feature guide and five captioned videos](tutorials/en.md)** · [Watch the dashboard walkthrough](tutorials/videos/dashboard-en.mp4)
 
 1. Enter a URL and send. Each HTTP tab keeps its own draft and response. Editing a sent request or switching environments marks the previous result as stale.
 2. Save with a name and workgroup. **Save As** creates a separate request. A dot marks unsaved changes. Closing a modified tab asks for confirmation. Save before quitting.
@@ -26,7 +28,7 @@ Drag the explorer and response dividers to resize. History opens a copy in a new
 
 The primary interface consists of six main areas:
 
-1. **Dashboard** displays sample metrics.
+1. **Dashboard** shows HTTP counts, success rate, average and P95 latency, errors and the last ten calls.
 2.  **Navigation (Top Bar)**: Quick switching between Dashboard, Requests, Workflows, Import, and Load Hub.
 3.  **Explorer (Left Sidebar)**: Organize and manage your requests by workgroups and folders.
 4.  **Canvas (Center)**: The infinite workspace where you design your flow.
@@ -65,7 +67,7 @@ You can pass data between nodes dynamically using the `{{ }}` syntax.
 *   **Node Responses**: Access data from a previous node.
     *   Syntax: `{{node.<node_id>.response.body.<field>}}`
     *   Example: `{{node.http_1.response.body.title}}`
-*   **Environment Variables** (Future Feature):
+*   **Environment Variables**:
     *   Syntax: `{{env.API_KEY}}`
 
 ## Running Workflows

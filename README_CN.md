@@ -9,9 +9,15 @@
 
 ---
 
+## 分功能指南
+
+[한국어](docs/tutorials/ko.md) · [English](docs/tutorials/en.md) · [简体中文](docs/tutorials/zh.md)
+
 ## 从请求到工作流
 
-启动后默认显示**请求**页面。仪表板和 Load Hub 默认显示示例数据。
+启动后默认显示**请求**页面。**仪表板**汇总本机所有工作组的 HTTP 执行历史，默认显示最近 24 小时，也可以切换为 1 小时或 7 天。Load Hub 初始页面使用示例数据。
+
+**[分功能指南与五段字幕视频](docs/tutorials/zh.md)** · [观看仪表板演示](docs/tutorials/videos/dashboard-zh.mp4)
 
 每个 HTTP 标签页独立保留响应，支持将请求拖到画布并把 JSON 字段绑定到下一请求的 Bearer 认证。[快捷键和操作示例](USER_GUIDE_CN.md)
 

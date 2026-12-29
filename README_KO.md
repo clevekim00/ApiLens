@@ -9,9 +9,15 @@
 
 ---
 
+## 기능별 가이드
+
+[한국어](docs/tutorials/ko.md) · [English](docs/tutorials/en.md) · [简体中文](docs/tutorials/zh.md)
+
 ## 요청에서 워크플로우까지
 
-앱은 **요청** 화면에서 시작합니다. 대시보드와 로드 허브의 기본 화면에는 샘플 데이터가 표시됩니다.
+앱은 **요청** 화면에서 시작합니다. **대시보드**는 전체 워크그룹의 로컬 HTTP 실행 이력을 집계합니다. 기본 기간은 24시간이며 1시간과 7일도 선택할 수 있습니다. 로드 허브의 초기 화면은 샘플입니다.
+
+**[기능별 가이드와 자막 영상 5편](docs/tutorials/ko.md)** · [대시보드 영상 보기](docs/tutorials/videos/dashboard-ko.mp4)
 
 HTTP 탭별 응답을 비교하고 저장한 요청을 캔버스에 끌어 놓으세요. JSON 응답 필드를 다음 요청의 Bearer 인증에 연결할 수 있습니다. [단축키와 사용 예시](USER_GUIDE_KO.md)
 

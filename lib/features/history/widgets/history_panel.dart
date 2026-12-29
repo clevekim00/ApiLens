@@ -1,14 +1,9 @@
-import 'dart:convert';
-import '../../../core/services/navigation_provider.dart';
-import 'package:uuid/uuid.dart';
+import '../application/restore_history.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../history/providers/history_provider.dart';
 import '../../history/models/history_item.dart';
-import '../../request/providers/request_provider.dart';
-import '../../request/models/key_value_item.dart';
-import '../../request/models/request_model.dart'; // for AuthType enum mapping
 import '../../../core/ui/tokens/app_tokens.dart';
 
 class HistoryPanel extends ConsumerStatefulWidget {
@@ -215,47 +210,7 @@ class _HistoryPanelState extends ConsumerState<HistoryPanel> {
 
   void _restoreHistory(HistoryItem item) {
     try {
-      final headersList = (jsonDecode(item.headersJson) as List)
-          .map((e) => KeyValueItem(
-              id: const Uuid().v4(),
-              key: e['key'],
-              value: e['value'],
-              isEnabled: e['isEnabled']))
-          .toList();
-
-      final paramsList = (jsonDecode(item.paramsJson) as List)
-          .map((e) => KeyValueItem(
-              id: const Uuid().v4(),
-              key: e['key'],
-              value: e['value'],
-              isEnabled: e['isEnabled']))
-          .toList();
-
-      final authData = jsonDecode(item.authJson);
-      final AuthType authType = AuthType.values.firstWhere(
-          (e) => e.name == authData['type'],
-          orElse: () => AuthType.none);
-
-      final model = authData['requestSnapshot'] is Map
-          ? RequestModel.fromJson(
-              Map<String, dynamic>.from(authData['requestSnapshot']))
-          : RequestModel(
-              id: const Uuid().v4(), // temporary
-              method: item.method,
-              url: item.url,
-              headers: headersList,
-              params: paramsList,
-              body: item.body,
-              authType: authType,
-              authData: Map<String, String>.from(authData['data']),
-            );
-
-      ref
-          .read(requestNotifierProvider.notifier)
-          .open(model.copyWith(id: const Uuid().v4()), unsaved: true);
-      ref.read(clientProtocolProvider.notifier).state = ClientProtocol.http;
-      ref.read(navigationProvider.notifier).setIndex(1);
-
+      restoreHistory(ref,item);
       widget.onClose?.call(); // Close drawer mode after restore.
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Request Restored')));

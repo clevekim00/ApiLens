@@ -128,6 +128,7 @@ class ResponseNotifier extends _$ResponseNotifier {
       if (!runs.mounted || !identical(runs.state[request.id], run)) return;
       publish(AsyncData(response));
 
+      if (run.token.isCancelled) return;
       // Auto-save to history
       final historyItem = HistoryItem()
         ..createdAt = DateTime.now()

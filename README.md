@@ -9,9 +9,15 @@
 
 ---
 
+## Feature guides
+
+[한국어](docs/tutorials/ko.md) · [English](docs/tutorials/en.md) · [简体中文](docs/tutorials/zh.md)
+
 ## From a request to a workflow
 
-ApiLens opens in **Requests**. Dashboard and Load Hub initially display sample data.
+ApiLens opens in **Requests**. **Dashboard** shows local HTTP history across workgroups for the last 24 hours by default. Switch to 1 hour or 7 days to compare. Load Hub opens with sample data.
+
+**[Feature guide and five captioned videos](docs/tutorials/en.md)** · [Watch the dashboard walkthrough](docs/tutorials/videos/dashboard-en.mp4)
 
 Keep separate responses in HTTP tabs, drag saved requests to the canvas and bind JSON fields to the next Bearer token. [Shortcuts and walkthrough](USER_GUIDE_EN.md)
 

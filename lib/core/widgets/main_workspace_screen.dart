@@ -235,7 +235,7 @@ class _MainWorkspaceScreenState extends ConsumerState<MainWorkspaceScreen> {
                         child: IndexedStack(
                           index: currentIndex,
                           children: [
-                            const DashboardScreen(),
+                            DashboardScreen(active: currentIndex == 0),
                             const RequestScreen(isStandalone: false),
                             const WorkflowEditorScreen(),
                             const OpenApiImportScreen(targetGroupId: 'root'),

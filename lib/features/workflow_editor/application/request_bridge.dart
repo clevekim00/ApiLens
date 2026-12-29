@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -81,9 +82,9 @@ bool canCopy(RequestModel r) =>
 void addToWorkflow(BuildContext context, WidgetRef ref, RequestModel r,
     {Offset? at}) {
   if (!canCopy(r)) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-            'URL이 있는 일반 HTTP 요청을 선택하세요. Basic 인증과 Protobuf 변환은 지원하지 않습니다.')));
+            AppLocalizations.of(context).translate('extract_unsupported'))));
     return;
   }
   ref.read(workflowEditorProvider.notifier).appendRequest(r, at: at);
@@ -93,6 +94,7 @@ void addToWorkflow(BuildContext context, WidgetRef ref, RequestModel r,
 
 Future<void> extractField(
     BuildContext context, WidgetRef ref, String path, String label) async {
+  final tr = AppLocalizations.of(context).translate;
   final source = ref.read(lastExecutedRequestProvider);
   if (source == null || !canCopy(source)) return;
   final options =
@@ -103,7 +105,7 @@ Future<void> extractField(
       context: context,
       builder: (ctx) => StatefulBuilder(
           builder: (ctx, refresh) => AlertDialog(
-                  title: const Text('응답 필드를 워크플로우 변수로 사용'),
+                  title: Text(tr('extract_field')),
                   content: SizedBox(
                       width: 400,
                       child: Column(
@@ -114,19 +116,20 @@ Future<void> extractField(
                             const SizedBox(height: 10),
                             TextFormField(
                                 initialValue: alias,
-                                decoration:
-                                    const InputDecoration(labelText: '변수 이름'),
+                                decoration: InputDecoration(
+                                    labelText: tr('extract_name')),
                                 onChanged: (v) =>
                                     refresh(() => alias = v.trim())),
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
                                 isExpanded: true,
                                 initialValue: target,
-                                decoration: const InputDecoration(
-                                    labelText: '다음 요청의 Bearer 인증에 연결'),
+                                decoration: InputDecoration(
+                                    labelText: tr('extract_next')),
                                 items: [
-                                  const DropdownMenuItem(
-                                      value: null, child: Text('변수만 추출')),
+                                  DropdownMenuItem(
+                                      value: null,
+                                      child: Text(tr('extract_only'))),
                                   for (final r in options)
                                     DropdownMenuItem(
                                         value: r.id,
@@ -135,19 +138,19 @@ Future<void> extractField(
                                 ],
                                 onChanged: (v) => refresh(() => target = v)),
                             const SizedBox(height: 12),
-                            Text(
-                                '실행할 때마다 {{vars.$alias}} 값을 추출합니다. 요청은 복사되며 원본은 유지됩니다.'),
+                            Text(tr('extract_explain')
+                                .replaceAll('{ref}', '{{vars.$alias}}')),
                           ])),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('취소')),
+                        child: Text(tr('cancel'))),
                     FilledButton(
                         key: const Key('confirm_extract'),
                         onPressed: RegExp(r'^[a-zA-Z_]\w*$').hasMatch(alias)
                             ? () => Navigator.pop(ctx, true)
                             : null,
-                        child: const Text('워크플로우에 추가'))
+                        child: Text(tr('add_workflow')))
                   ])));
   if (!context.mounted || accepted != true) return;
   final editor = ref.read(workflowEditorProvider.notifier);
